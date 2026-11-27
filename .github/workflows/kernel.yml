@@ -1,0 +1,39 @@
+name: Acer T482L Mainline Kernel Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison device-tree-compiler flex gcc-aarch64-linux-gnu libelf-dev libncurses-dev libssl-dev make python-is-python3
+
+      - name: Build Image.gz and mt6761-acer-t482l.dtb
+        env:
+          ARCH: arm64
+          CROSS_COMPILE: aarch64-linux-gnu-
+          JOBS: 2
+        run: |
+          ./build.sh
+          test -s out/acer_t482l/arch/arm64/boot/Image.gz
+          test -s out/acer_t482l/arch/arm64/boot/dts/mediatek/mt6761-acer-t482l.dtb
+
+      - name: Upload kernel and DTB artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: acer-t482l-mainline
+          path: |
+            out/acer_t482l/arch/arm64/boot/Image.gz
+            out/acer_t482l/arch/arm64/boot/dts/mediatek/mt6761-acer-t482l.dtb

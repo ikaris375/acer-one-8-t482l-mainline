@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * Device Tree Source for Acer One 8 T482L (MT6761)
+ */
+
+/dts-v1/;
+
+#include "mt6765.dtsi"
+#include "mt6765-bl-quirks.dtsi"
+#include "mt6357.dtsi"
+#include "mt6370.dtsi"
+
+/ {
+	model = "Acer One 8 T482L";
+	compatible = "acer,t482l", "mediatek,mt6761", "mediatek,mt6765";
+
+	chosen {
+		bootargs = "console=tty0 earlycon=mtk_uart,0x11002000,921600n8 loglevel=8";
+	};
+
+	/delete-node/ memory@40000000;
+
+	memory {
+		device_type = "memory";
+		reg = <0x00 0x40000000 0x00 0x80000000>;
+	};
+
+	reserved-memory {
+		ramoops@47c90000 {
+			compatible = "ramoops";
+			reg = <0x00 0x47c90000 0x00 0xe0000>;
+			record-size = <0x20000>;
+			console-size = <0x40000>;
+			pmsg-size = <0x10000>;
+		};
+	};
+
+	/* Required by stock LK bootloader to merge with minimal DTBO */
+	gpio@10005000 {
+		linux,phandle = <0xdead>;
+		phandle = <0xdead>;
+	};
+	__symbols__ {
+		gpio = "/gpio@10005000";
+	};
+};
+
+/* MT6761 is quad-core Cortex-A53 (remove cluster1 CPUs 4..7 from mt6765.dtsi) */
+/ {
+	cpus {
+		/delete-node/ cpu@100;
+		/delete-node/ cpu@101;
+		/delete-node/ cpu@102;
+		/delete-node/ cpu@103;
+	};
+
+	cpu-map {
+		/delete-node/ cluster1;
+	};
+
+	soc {
+		thermal-zones {
+			cpu-thermal {
+				cooling-maps {
+					/delete-node/ map1;
+				};
+			};
+		};
+	};
+};
+
+&gic {
+	reg = <0 0x0c000000 0 0x40000>,  /* GICD */
+	      <0 0x0c080000 0 0x200000>, /* GICR (MT6761) */
+	      <0 0x0c400000 0 0x2000>,   /* GICC */
+	      <0 0x0c410000 0 0x2000>,   /* GICH */
+	      <0 0x0c420000 0 0x20000>;  /* GICV */
+};
+
+&pwrap {
+	status = "okay";
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&usb2 {
+	status = "okay";
+
+	usb_con: connector {
+		compatible = "usb-b-connector";
+		type = "micro";
+	};
+};
+
+&u2phy {
+	status = "okay";
+};
+
+&i2c0 {
+	status = "okay";
+};
+
+&mt6370_charger {
+	status = "okay";
+};
+
+&mt6370_flashlight {
+	status = "okay";
+};
+
+&mmc0 {
+	status = "okay";
+
+	vmmc-supply = <&mt6357_vemc_reg>;
+	vqmmc-supply = <&mt6357_vio18_reg>;
+
+	bus-width = <8>;
+	max-frequency = <200000000>;
+	non-removable;
+	cap-mmc-hw-reset;
+	cap-mmc-highspeed;
+};
+
+&mmc1 {
+	status = "okay";
+
+	vmmc-supply = <&mt6357_vmch_reg>;
+	vqmmc-supply = <&mt6357_vmc_reg>;
+
+	bus-width = <4>;
+	max-frequency = <200000000>;
+	cap-sd-highspeed;
+};
