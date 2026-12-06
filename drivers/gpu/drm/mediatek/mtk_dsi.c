@@ -666,6 +666,7 @@ static int mtk_dsi_poweron(struct mtk_dsi *dsi)
 	mtk_dsi_ps_control_vact(dsi);
 	mtk_dsi_set_vm_cmd(dsi);
 	mtk_dsi_config_vdo_timing(dsi);
+	mtk_dsi_set_cmd_mode(dsi);
 	mtk_dsi_set_interrupt_enable(dsi);
 
 	return 0;
@@ -737,6 +738,13 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi)
 	mtk_dsi_clk_hs_mode(dsi, 1);
 
 	mtk_dsi_start(dsi);
+	dev_info(dsi->host.dev,
+		 "mtk_output_dsi_enable: MODE=0x%x STA=0x%x INTSTA=0x%x SIZE=0x%x SHADOW=0x%x\n",
+		 readl(dsi->regs + DSI_MODE_CTRL),
+		 readl(dsi->regs + 0x0c),
+		 readl(dsi->regs + DSI_INTSTA),
+		 readl(dsi->regs + DSI_SIZE_CON),
+		 readl(dsi->regs + DSI_SHADOW_DEBUG));
 
 	dsi->enabled = true;
 }
@@ -898,6 +906,7 @@ static int mtk_dsi_host_attach(struct mipi_dsi_host *host,
 	struct device *dev = host->dev;
 	int ret;
 
+	dev_info(dev, "mtk_dsi_host_attach: enter\n");
 	dsi->lanes = device->lanes;
 	dsi->format = device->format;
 	dsi->mode_flags = device->mode_flags;
@@ -907,6 +916,7 @@ static int mtk_dsi_host_attach(struct mipi_dsi_host *host,
 
 	drm_bridge_add(&dsi->bridge);
 
+	dev_info(dev, "mtk_dsi_host_attach: calling component_add\n");
 	ret = component_add(host->dev, &mtk_dsi_component_ops);
 	if (ret) {
 		DRM_ERROR("failed to add dsi_host component: %d\n", ret);
@@ -1100,14 +1110,6 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	if (!dsi)
 		return -ENOMEM;
 
-	dsi->host.ops = &mtk_dsi_ops;
-	dsi->host.dev = dev;
-	ret = mipi_dsi_host_register(&dsi->host);
-	if (ret < 0) {
-		dev_err(dev, "failed to register DSI host: %d\n", ret);
-		return ret;
-	}
-
 	dsi->driver_data = of_device_get_match_data(dev);
 
 	dsi->engine_clk = devm_clk_get(dev, "engine");
@@ -1116,7 +1118,7 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 		if (ret != -EPROBE_DEFER)
 			dev_err(dev, "Failed to get engine clock: %d\n", ret);
-		goto err_unregister_host;
+		return ret;
 	}
 
 	dsi->digital_clk = devm_clk_get(dev, "digital");
@@ -1125,14 +1127,14 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 		if (ret != -EPROBE_DEFER)
 			dev_err(dev, "Failed to get digital clock: %d\n", ret);
-		goto err_unregister_host;
+		return ret;
 	}
 
 	dsi->hs_clk = devm_clk_get(dev, "hs");
 	if (IS_ERR(dsi->hs_clk)) {
 		ret = PTR_ERR(dsi->hs_clk);
 		dev_err(dev, "Failed to get hs clock: %d\n", ret);
-		goto err_unregister_host;
+		return ret;
 	}
 
 	regs = platform_get_resource(pdev, IORESOURCE_MEM, 0);
@@ -1140,27 +1142,25 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	if (IS_ERR(dsi->regs)) {
 		ret = PTR_ERR(dsi->regs);
 		dev_err(dev, "Failed to ioremap memory: %d\n", ret);
-		goto err_unregister_host;
+		return ret;
 	}
 
 	dsi->phy = devm_phy_get(dev, "dphy");
 	if (IS_ERR(dsi->phy)) {
 		ret = PTR_ERR(dsi->phy);
 		dev_err(dev, "Failed to get MIPI-DPHY: %d\n", ret);
-		goto err_unregister_host;
+		return ret;
 	}
 
 	irq_num = platform_get_irq(pdev, 0);
-	if (irq_num < 0) {
-		ret = irq_num;
-		goto err_unregister_host;
-	}
+	if (irq_num < 0)
+		return irq_num;
 
 	ret = devm_request_irq(&pdev->dev, irq_num, mtk_dsi_irq,
 			       IRQF_TRIGGER_NONE, dev_name(&pdev->dev), dsi);
 	if (ret) {
 		dev_err(&pdev->dev, "failed to request mediatek dsi irq\n");
-		goto err_unregister_host;
+		return ret;
 	}
 
 	init_waitqueue_head(&dsi->irq_wait_queue);
@@ -1171,11 +1171,15 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	dsi->bridge.of_node = dev->of_node;
 	dsi->bridge.type = DRM_MODE_CONNECTOR_DSI;
 
-	return 0;
+	dsi->host.ops = &mtk_dsi_ops;
+	dsi->host.dev = dev;
+	ret = mipi_dsi_host_register(&dsi->host);
+	if (ret < 0) {
+		dev_err(dev, "failed to register DSI host: %d\n", ret);
+		return ret;
+	}
 
-err_unregister_host:
-	mipi_dsi_host_unregister(&dsi->host);
-	return ret;
+	return 0;
 }
 
 static int mtk_dsi_remove(struct platform_device *pdev)
@@ -1212,7 +1216,7 @@ static const struct of_device_id mtk_dsi_of_match[] = {
 	{ .compatible = "mediatek,mt2701-dsi",
 	  .data = &mt2701_dsi_driver_data },
 	{ .compatible = "mediatek,mt6765-dsi",
-	  .data = &mt8173_dsi_driver_data },
+	  .data = &mt8183_dsi_driver_data },
 	{ .compatible = "mediatek,mt8173-dsi",
 	  .data = &mt8173_dsi_driver_data },
 	{ .compatible = "mediatek,mt8183-dsi",

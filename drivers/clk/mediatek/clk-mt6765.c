@@ -726,6 +726,26 @@ static const struct mtk_pll_data plls[] = {
 	    PLL_AO, 22, 8, 0x02A4, 24, 0, 0, 0, 0x02A4, 0),
 };
 
+static const struct mtk_pll_data mt6761_plls[] = {
+	PLL(CLK_APMIXED_ARMPLL, "armpll", 0x030C, 0x0318, 0,
+	    PLL_AO, 22, 8, 0x0310, 24, 0, 0, 0, 0x0310, 0),
+	PLL(CLK_APMIXED_MAINPLL, "mainpll", 0x0228, 0x0234, 0,
+	    (HAVE_RST_BAR | PLL_AO), 22, 8, 0x022C, 24, 0, 0, 0, 0x022C,
+	    0),
+	PLL(CLK_APMIXED_MFGPLL, "mfgpll", 0x0218, 0x0224, 0,
+	    0, 22, 8, 0x021C, 24, 0, 0, 0, 0x021C, 0),
+	PLL(CLK_APMIXED_MMPLL, "mmpll", 0x0330, 0x033C, 0,
+	    0, 22, 8, 0x0334, 24, 0, 0, 0, 0x0334, 0),
+	PLL(CLK_APMIXED_UNIV2PLL, "univ2pll", 0x0208, 0x0214, 0,
+	    HAVE_RST_BAR, 22, 8, 0x020C, 24, 0, 0, 0, 0x020C, 0),
+	PLL(CLK_APMIXED_MSDCPLL, "msdcpll", 0x0350, 0x035C, 0,
+	    0, 22, 8, 0x0354, 24, 0, 0, 0, 0x0354, 0),
+	PLL(CLK_APMIXED_APLL1, "apll1", 0x031C, 0x032C, 0,
+	    0, 32, 8, 0x0320, 24, 0x0040, 0x000C, 0, 0x0324, 0),
+	PLL(CLK_APMIXED_MPLL, "mpll", 0x0340, 0x034C, 0,
+	    PLL_AO, 22, 8, 0x0344, 24, 0, 0, 0, 0x0344, 0),
+};
+
 static int clk_mt6765_apmixed_probe(struct platform_device *pdev)
 {
 	struct clk_hw_onecell_data *clk_data;
@@ -733,6 +753,13 @@ static int clk_mt6765_apmixed_probe(struct platform_device *pdev)
 	struct device_node *node = pdev->dev.of_node;
 	void __iomem *base;
 	struct resource *res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	const struct mtk_pll_data *pll_tbl = plls;
+	int num_plls = ARRAY_SIZE(plls);
+
+	if (of_device_is_compatible(node, "mediatek,mt6761-apmixedsys")) {
+		pll_tbl = mt6761_plls;
+		num_plls = ARRAY_SIZE(mt6761_plls);
+	}
 
 	base = devm_ioremap_resource(&pdev->dev, res);
 	if (IS_ERR(base)) {
@@ -742,7 +769,7 @@ static int clk_mt6765_apmixed_probe(struct platform_device *pdev)
 
 	clk_data = mtk_alloc_clk_data(CLK_APMIXED_NR_CLK);
 
-	mtk_clk_register_plls(node, plls, ARRAY_SIZE(plls), clk_data);
+	mtk_clk_register_plls(node, pll_tbl, num_plls, clk_data);
 
 	mtk_clk_register_gates(&pdev->dev, node, apmixed_clks,
 			       ARRAY_SIZE(apmixed_clks), clk_data);
@@ -831,6 +858,9 @@ static int clk_mt6765_ifr_probe(struct platform_device *pdev)
 
 static const struct of_device_id of_match_clk_mt6765[] = {
 	{
+		.compatible = "mediatek,mt6761-apmixedsys",
+		.data = clk_mt6765_apmixed_probe,
+	}, {
 		.compatible = "mediatek,mt6765-apmixedsys",
 		.data = clk_mt6765_apmixed_probe,
 	}, {

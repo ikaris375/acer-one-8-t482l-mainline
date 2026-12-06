@@ -236,6 +236,7 @@ static int mtk_disp_pwm_probe(struct platform_device *pdev)
 	struct mtk_disp_pwm *mdp;
 	int ret;
 
+	dev_info(&pdev->dev, "mtk_disp_pwm_probe: enter\n");
 	mdp = devm_kzalloc(&pdev->dev, sizeof(*mdp), GFP_KERNEL);
 	if (!mdp)
 		return -ENOMEM;

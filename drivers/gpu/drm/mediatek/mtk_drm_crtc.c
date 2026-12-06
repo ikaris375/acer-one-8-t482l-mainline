@@ -616,7 +616,12 @@ static void mtk_crtc_ddp_irq(void *data)
 {
 	struct drm_crtc *crtc = data;
 	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
-	struct mtk_drm_private *priv = crtc->dev->dev_private;
+	struct mtk_drm_private *priv;
+
+	if (!crtc->dev || !drm_dev_has_vblank(crtc->dev))
+		return;
+
+	priv = crtc->dev->dev_private;
 
 #if IS_REACHABLE(CONFIG_MTK_CMDQ)
 	if (!priv->data->shadow_register && !mtk_crtc->cmdq_client.chan)
@@ -772,9 +777,27 @@ static void mtk_drm_crtc_atomic_flush(struct drm_crtc *crtc,
 	mtk_drm_crtc_update_config(mtk_crtc, !!mtk_crtc->event);
 }
 
+static int mtk_drm_crtc_page_flip(struct drm_crtc *crtc,
+				  struct drm_framebuffer *fb,
+				  struct drm_pending_vblank_event *event,
+				  uint32_t flags,
+				  struct drm_modeset_acquire_ctx *ctx)
+{
+	int ret, retries = 5;
+
+	do {
+		ret = drm_atomic_helper_page_flip(crtc, fb, event, flags, ctx);
+		if (ret != -EBUSY || (flags & DRM_MODE_PAGE_FLIP_EVENT))
+			break;
+		drm_crtc_wait_one_vblank(crtc);
+	} while (--retries);
+
+	return ret;
+}
+
 static const struct drm_crtc_funcs mtk_crtc_funcs = {
 	.set_config		= drm_atomic_helper_set_config,
-	.page_flip		= drm_atomic_helper_page_flip,
+	.page_flip		= mtk_drm_crtc_page_flip,
 	.destroy		= mtk_drm_crtc_destroy,
 	.reset			= mtk_drm_crtc_reset,
 	.atomic_duplicate_state	= mtk_drm_crtc_duplicate_state,

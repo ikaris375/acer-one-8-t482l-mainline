@@ -1,0 +1,9 @@
+config DRM_PVR_ROGUE
+	bool "Imagination PowerVR Rogue GPU (MT6761)"
+	depends on DRM && ARM64 && ARCH_MEDIATEK && OF
+	select FW_LOADER
+	select DMA_SHARED_BUFFER
+	help
+	  Enable the built-in Imagination RGX services driver for the
+	  MediaTek MT6761 PowerVR Rogue GPU. This driver is currently being
+	  ported from the Acer One 8 T482L vendor kernel.

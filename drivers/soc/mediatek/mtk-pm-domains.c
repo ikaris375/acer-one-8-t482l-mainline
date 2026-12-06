@@ -439,10 +439,10 @@ generic_pm_domain *scpsys_add_one_domain(struct scpsys *scpsys, struct device_no
 			dev_err(scpsys->dev, "%pOF: failed to power on domain: %d\n", node, ret);
 			goto err_put_subsys_clocks;
 		}
-
-		if (MTK_SCPD_CAPS(pd, MTK_SCPD_ALWAYS_ON))
-			pd->genpd.flags |= GENPD_FLAG_ALWAYS_ON;
 	}
+
+	if (MTK_SCPD_CAPS(pd, MTK_SCPD_ALWAYS_ON))
+		pd->genpd.flags |= GENPD_FLAG_ALWAYS_ON;
 
 	if (scpsys->domains[id]) {
 		ret = -EINVAL;
@@ -462,7 +462,8 @@ generic_pm_domain *scpsys_add_one_domain(struct scpsys *scpsys, struct device_no
 	if (MTK_SCPD_CAPS(pd, MTK_SCPD_ACTIVE_WAKEUP))
 		pd->genpd.flags |= GENPD_FLAG_ACTIVE_WAKEUP;
 
-	if (MTK_SCPD_CAPS(pd, MTK_SCPD_KEEP_DEFAULT_OFF))
+	if (MTK_SCPD_CAPS(pd, MTK_SCPD_KEEP_DEFAULT_OFF) &&
+	    !MTK_SCPD_CAPS(pd, MTK_SCPD_ALWAYS_ON))
 		pm_genpd_init(&pd->genpd, NULL, true);
 	else
 		pm_genpd_init(&pd->genpd, NULL, false);
@@ -536,7 +537,7 @@ static void scpsys_remove_one_domain(struct scpsys_domain *pd)
 {
 	int ret;
 
-	if (scpsys_domain_is_on(pd))
+	if (!MTK_SCPD_CAPS(pd, MTK_SCPD_ALWAYS_ON) && scpsys_domain_is_on(pd))
 		scpsys_power_off(&pd->genpd);
 
 	/*
@@ -569,6 +570,10 @@ static void scpsys_domain_cleanup(struct scpsys *scpsys)
 }
 
 static const struct of_device_id scpsys_of_match[] = {
+	{
+		.compatible = "mediatek,mt6761-power-controller",
+		.data = &mt6761_scpsys_data,
+	},
 	{
 		.compatible = "mediatek,mt6765-power-controller",
 		.data = &mt6765_scpsys_data,

@@ -94,17 +94,17 @@
 #define MT8183_MUTEX_MOD_MDP_AAL0		23
 #define MT8183_MUTEX_MOD_MDP_CCORR0		24
 
-#define MT6765_MUTEX_MOD_DISP_OVL0		0
-#define MT6765_MUTEX_MOD_DISP_OVL0_2L	1
-#define MT6765_MUTEX_MOD_DISP_OVL1_2L	2
-#define MT6765_MUTEX_MOD_DISP_RDMA0		3
-#define MT6765_MUTEX_MOD_DISP_RDMA1		4
-#define MT6765_MUTEX_MOD_DISP_WDMA0		5
-#define MT6765_MUTEX_MOD_DISP_COLOR0	8
-#define MT6765_MUTEX_MOD_DISP_CCORR		9
-#define MT6765_MUTEX_MOD_DISP_AAL0		10
-#define MT6765_MUTEX_MOD_DISP_GAMMA		11
-#define MT6765_MUTEX_MOD_DISP_DITHER0	12
+#define MT6765_MUTEX_MOD_DISP_OVL0		7
+#define MT6765_MUTEX_MOD_DISP_OVL0_2L		8
+#define MT6765_MUTEX_MOD_DISP_OVL1_2L		8
+#define MT6765_MUTEX_MOD_DISP_RDMA0		9
+#define MT6765_MUTEX_MOD_DISP_RDMA1		9
+#define MT6765_MUTEX_MOD_DISP_WDMA0		10
+#define MT6765_MUTEX_MOD_DISP_COLOR0		11
+#define MT6765_MUTEX_MOD_DISP_CCORR		12
+#define MT6765_MUTEX_MOD_DISP_AAL0		13
+#define MT6765_MUTEX_MOD_DISP_GAMMA		14
+#define MT6765_MUTEX_MOD_DISP_DITHER0		15
 
 #define MT8186_MUTEX_MOD_MDP_RDMA0		0
 #define MT8186_MUTEX_MOD_MDP_AAL0		2
@@ -366,6 +366,7 @@ static const unsigned int mt6765_mutex_mod[DDP_COMPONENT_ID_MAX] = {
 	[DDP_COMPONENT_CCORR] = MT6765_MUTEX_MOD_DISP_CCORR,
 	[DDP_COMPONENT_COLOR0] = MT6765_MUTEX_MOD_DISP_COLOR0,
 	[DDP_COMPONENT_DITHER0] = MT6765_MUTEX_MOD_DISP_DITHER0,
+	[DDP_COMPONENT_DSI0] = 16,
 	[DDP_COMPONENT_GAMMA] = MT6765_MUTEX_MOD_DISP_GAMMA,
 	[DDP_COMPONENT_OVL0] = MT6765_MUTEX_MOD_DISP_OVL0,
 	[DDP_COMPONENT_OVL_2L0] = MT6765_MUTEX_MOD_DISP_OVL0_2L,
@@ -593,7 +594,7 @@ static const unsigned int mt2712_mutex_sof[DDP_MUTEX_SOF_MAX] = {
 
 static const unsigned int mt6765_mutex_sof[DDP_MUTEX_SOF_MAX] = {
 	[MUTEX_SOF_SINGLE_MODE] = MUTEX_SOF_SINGLE_MODE,
-	[MUTEX_SOF_DSI0] = MUTEX_SOF_DSI0,
+	[MUTEX_SOF_DSI0] = MUTEX_SOF_DSI0 | MT8183_MUTEX_EOF_DSI0,
 	[MUTEX_SOF_DSI1] = MUTEX_SOF_DSI1,
 	[MUTEX_SOF_DPI0] = MUTEX_SOF_DPI0,
 };
@@ -670,8 +671,8 @@ static const struct mtk_mutex_data mt2712_mutex_driver_data = {
 static const struct mtk_mutex_data mt6765_mutex_driver_data = {
 	.mutex_mod = mt6765_mutex_mod,
 	.mutex_sof = mt6765_mutex_sof,
-	.mutex_mod_reg = MT2701_MUTEX0_MOD0,
-	.mutex_sof_reg = MT2701_MUTEX0_SOF0,
+	.mutex_mod_reg = MT8183_MUTEX0_MOD0,
+	.mutex_sof_reg = MT8183_MUTEX0_SOF0,
 };
 
 static const struct mtk_mutex_data mt6795_mutex_driver_data = {
@@ -784,7 +785,14 @@ int mtk_mutex_prepare(struct mtk_mutex *mutex)
 {
 	struct mtk_mutex_ctx *mtx = container_of(mutex, struct mtk_mutex_ctx,
 						 mutex[mutex->id]);
-	return clk_prepare_enable(mtx->clk);
+	int ret = clk_prepare_enable(mtx->clk);
+
+	if (ret)
+		return ret;
+
+	writel_relaxed(0, mtx->regs +
+		       DISP_REG_MUTEX_MOD(mtx->data->mutex_mod_reg, mutex->id));
+	return 0;
 }
 EXPORT_SYMBOL_GPL(mtk_mutex_prepare);
 
@@ -851,6 +859,14 @@ void mtk_mutex_add_comp(struct mtk_mutex *mutex,
 	writel_relaxed(mtx->data->mutex_sof[sof_id],
 		       mtx->regs +
 		       DISP_REG_MUTEX_SOF(mtx->data->mutex_sof_reg, mutex->id));
+
+	if (mtx->data->mutex_mod[id] > 0 && mtx->data->mutex_mod[id] < 32) {
+		offset = DISP_REG_MUTEX_MOD(mtx->data->mutex_mod_reg,
+					    mutex->id);
+		reg = readl_relaxed(mtx->regs + offset);
+		reg |= 1 << mtx->data->mutex_mod[id];
+		writel_relaxed(reg, mtx->regs + offset);
+	}
 }
 EXPORT_SYMBOL_GPL(mtk_mutex_add_comp);
 
@@ -904,6 +920,11 @@ void mtk_mutex_enable(struct mtk_mutex *mutex)
 	WARN_ON(&mtx->mutex[mutex->id] != mutex);
 
 	writel(1, mtx->regs + DISP_REG_MUTEX_EN(mutex->id));
+	dev_info(mtx->dev, "mutex_enable(%d): EN=0x%x SOF=0x%x MOD0=0x%x\n",
+		 mutex->id,
+		 readl(mtx->regs + DISP_REG_MUTEX_EN(mutex->id)),
+		 readl(mtx->regs + DISP_REG_MUTEX_SOF(mtx->data->mutex_sof_reg, mutex->id)),
+		 readl(mtx->regs + DISP_REG_MUTEX_MOD(mtx->data->mutex_mod_reg, mutex->id)));
 }
 EXPORT_SYMBOL_GPL(mtk_mutex_enable);
 

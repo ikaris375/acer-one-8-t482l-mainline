@@ -173,8 +173,16 @@ void mtk_rdma_clk_disable(struct device *dev)
 
 void mtk_rdma_start(struct device *dev)
 {
+	struct mtk_disp_rdma *rdma = dev_get_drvdata(dev);
+
 	rdma_update_bits(dev, DISP_REG_RDMA_GLOBAL_CON, RDMA_ENGINE_EN,
 			 RDMA_ENGINE_EN);
+	dev_info(dev, "rdma_start: GLOBAL=0x%x SIZE0=0x%x SIZE1=0x%x FIFO=0x%x INT=0x%x\n",
+		 readl(rdma->regs + DISP_REG_RDMA_GLOBAL_CON),
+		 readl(rdma->regs + DISP_REG_RDMA_SIZE_CON_0),
+		 readl(rdma->regs + DISP_REG_RDMA_SIZE_CON_1),
+		 readl(rdma->regs + DISP_REG_RDMA_FIFO_CON),
+		 readl(rdma->regs + DISP_REG_RDMA_INT_STATUS));
 }
 
 void mtk_rdma_stop(struct device *dev)

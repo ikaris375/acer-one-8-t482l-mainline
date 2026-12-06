@@ -2610,6 +2610,8 @@ static int musb_probe(struct platform_device *pdev)
 	int		irq = platform_get_irq_byname(pdev, "mc");
 	void __iomem	*base;
 
+	int		ret;
+
 	if (irq <= 0)
 		return -ENODEV;
 
@@ -2617,7 +2619,8 @@ static int musb_probe(struct platform_device *pdev)
 	if (IS_ERR(base))
 		return PTR_ERR(base);
 
-	return musb_init_controller(dev, irq, base);
+	ret = musb_init_controller(dev, irq, base);
+	return ret;
 }
 
 static void musb_remove(struct platform_device *pdev)

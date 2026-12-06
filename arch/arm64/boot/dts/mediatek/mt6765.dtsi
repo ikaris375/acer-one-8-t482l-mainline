@@ -426,7 +426,7 @@
                     #size-cells = <0>;
                     #power-domain-cells = <1>;
 
-                    power-domain@MT6765_POWER_DOMAIN_MFG {
+                    mfg: power-domain@MT6765_POWER_DOMAIN_MFG {
                         reg = <MT6765_POWER_DOMAIN_MFG>;
                         #address-cells = <1>;
                         #size-cells = <0>;
@@ -437,7 +437,7 @@
                         clocks = <&topckgen CLK_TOP_MFG_SEL>;
                         clock-names = "mfg";
 
-                        power-domain@MT6765_POWER_DOMAIN_MFG_CORE0 {
+                        mfg_core0: power-domain@MT6765_POWER_DOMAIN_MFG_CORE0 {
                             reg = <MT6765_POWER_DOMAIN_MFG_CORE0>;
                             #power-domain-cells = <0>;
                         };

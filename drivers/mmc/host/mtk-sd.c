@@ -503,14 +503,14 @@ static const struct mtk_mmc_compatible mt2712_compat = {
 };
 
 static const struct mtk_mmc_compatible mt6765_compat = {
-	.clk_div_bits = 8,
+	.clk_div_bits = 12,
 	.recheck_sdio_irq = false,
 	.hs400_tune = false,
 	.pad_tune_reg = MSDC_PAD_TUNE0,
-	.async_fifo = false,
+	.async_fifo = true,
 	.data_tune = true,
-	.busy_check = false,
-	.stop_clk_fix = false,
+	.busy_check = true,
+	.stop_clk_fix = true,
 	.enhance_rx = false,
 	.support_64g = true,
 };
@@ -1238,6 +1238,9 @@ static bool msdc_cmd_done(struct msdc_host *host, int events,
 	}
 
 	if (!sbc_error && !(events & MSDC_INT_CMDRDY)) {
+		u32 dbg_ps = readl(host->base + MSDC_PS);
+		u32 dbg_cfg = readl(host->base + MSDC_CFG);
+
 		if (events & MSDC_INT_CMDTMO ||
 		    (!mmc_op_tuning(cmd->opcode) && !host->hs400_tuning))
 			/*
@@ -1253,6 +1256,30 @@ static bool msdc_cmd_done(struct msdc_host *host, int events,
 			cmd->error = -ETIMEDOUT;
 			host->error |= REQ_CMD_TMO;
 		}
+		if (cmd->opcode == 52 && cmd->arg == 0x00000c00)
+			dev_err(host->dev,
+				"DBG ev=%08x cfg=%08x ps=%08x pb0=%08x pb1=%08x pb2=%08x top0=%08x top4=%08x\n",
+				events, dbg_cfg, dbg_ps,
+				readl(host->base + MSDC_PATCH_BIT),
+				readl(host->base + MSDC_PATCH_BIT1),
+				readl(host->base + MSDC_PATCH_BIT2),
+				host->top_base ? readl(host->top_base + EMMC_TOP_CONTROL) : 0,
+				host->top_base ? readl(host->top_base + EMMC_TOP_CMD) : 0);
+	}
+	if (cmd->error == -EILSEQ || (cmd->opcode == 1 && cmd->error)) {
+		dev_err(host->dev,
+				"%s: cmd=%d arg=%08X; rsp %08X; cmd_error=%d\n",
+				__func__, cmd->opcode, cmd->arg, rsp[0],
+				cmd->error);
+		dev_err(host->dev,
+				"DBG cfg=%08x ps=%08x emmc50=%08x top0=%08x top4=%08x top8=%08x src=%u\n",
+				readl(host->base + MSDC_CFG),
+				readl(host->base + MSDC_PS),
+				readl(host->base + EMMC50_CFG0),
+				host->top_base ? readl(host->top_base + EMMC_TOP_CONTROL) : 0,
+				host->top_base ? readl(host->top_base + EMMC_TOP_CMD) : 0,
+				host->top_base ? readl(host->top_base + 0x08) : 0,
+				host->src_clk_freq);
 	}
 	if (cmd->error)
 		dev_dbg(host->dev,
@@ -1510,9 +1537,10 @@ static int msdc_ops_switch_volt(struct mmc_host *mmc, struct mmc_ios *ios)
 		}
 
 		/* Apply different pinctrl settings for different signal voltage */
-		if (ios->signal_voltage == MMC_SIGNAL_VOLTAGE_180)
+		if (ios->signal_voltage == MMC_SIGNAL_VOLTAGE_180 &&
+		    host->pinctrl && host->pins_uhs)
 			pinctrl_select_state(host->pinctrl, host->pins_uhs);
-		else
+		else if (host->pinctrl && host->pins_default)
 			pinctrl_select_state(host->pinctrl, host->pins_default);
 	}
 	return 0;
@@ -1737,17 +1765,21 @@ static void msdc_init_hw(struct msdc_host *host)
 		sdr_clr_bits(host->base + MSDC_INTEN, MSDC_INTEN_CDSC);
 	}
 
+	writel(0, host->base + tune_reg);
+	writel(0, host->base + tune_reg + 4);
+	writel(0, host->base + SDC_ADV_CFG0);
 	if (host->top_base) {
 		writel(0, host->top_base + EMMC_TOP_CONTROL);
 		writel(0, host->top_base + EMMC_TOP_CMD);
-	} else {
-		writel(0, host->base + tune_reg);
+		sdr_clr_bits(host->top_base + 0x08, 0x1f << 10);
+		writel(0, host->top_base + 0x0c);
 	}
 	writel(0, host->base + MSDC_IOCON);
 	sdr_set_field(host->base + MSDC_IOCON, MSDC_IOCON_DDLSEL, 0);
 	writel(0x403c0046, host->base + MSDC_PATCH_BIT);
 	sdr_set_field(host->base + MSDC_PATCH_BIT, MSDC_CKGEN_MSDC_DLY_SEL, 1);
 	writel(0xffff4089, host->base + MSDC_PATCH_BIT1);
+	sdr_clr_bits(host->base + EMMC50_CFG0, BIT(0) | BIT(9) | BIT(10));
 	sdr_set_bits(host->base + EMMC50_CFG0, EMMC50_CFG_CFCSTS_SEL);
 
 	if (host->dev_comp->stop_clk_fix) {
@@ -1794,7 +1826,7 @@ static void msdc_init_hw(struct msdc_host *host)
 				     PAD_DAT_RD_RXDLY_SEL);
 			sdr_clr_bits(host->top_base + EMMC_TOP_CONTROL,
 				     DATA_K_VALUE_SEL);
-			sdr_set_bits(host->top_base + EMMC_TOP_CMD,
+			sdr_clr_bits(host->top_base + EMMC_TOP_CMD,
 				     PAD_CMD_RD_RXDLY_SEL);
 		} else {
 			sdr_set_bits(host->base + tune_reg,
@@ -2744,23 +2776,15 @@ static int msdc_drv_probe(struct platform_device *pdev)
 
 	host->pinctrl = devm_pinctrl_get(&pdev->dev);
 	if (IS_ERR(host->pinctrl)) {
-		ret = PTR_ERR(host->pinctrl);
-		dev_err(&pdev->dev, "Cannot find pinctrl!\n");
-		goto host_free;
-	}
+		host->pinctrl = NULL;
+	} else {
+		host->pins_default = pinctrl_lookup_state(host->pinctrl, "default");
+		if (IS_ERR(host->pins_default))
+			host->pins_default = NULL;
 
-	host->pins_default = pinctrl_lookup_state(host->pinctrl, "default");
-	if (IS_ERR(host->pins_default)) {
-		ret = PTR_ERR(host->pins_default);
-		dev_err(&pdev->dev, "Cannot find pinctrl default!\n");
-		goto host_free;
-	}
-
-	host->pins_uhs = pinctrl_lookup_state(host->pinctrl, "state_uhs");
-	if (IS_ERR(host->pins_uhs)) {
-		ret = PTR_ERR(host->pins_uhs);
-		dev_err(&pdev->dev, "Cannot find pinctrl uhs!\n");
-		goto host_free;
+		host->pins_uhs = pinctrl_lookup_state(host->pinctrl, "state_uhs");
+		if (IS_ERR(host->pins_uhs))
+			host->pins_uhs = NULL;
 	}
 
 	/* Support for SDIO eint irq ? */

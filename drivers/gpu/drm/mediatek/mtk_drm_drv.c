@@ -73,13 +73,7 @@ static const unsigned int mt2701_mtk_ddp_ext[] = {
 
 static const unsigned int mt6765_mtk_ddp_main[] = {
 	DDP_COMPONENT_OVL0,
-	DDP_COMPONENT_OVL_2L0,
 	DDP_COMPONENT_RDMA0,
-	DDP_COMPONENT_COLOR0,
-	DDP_COMPONENT_CCORR,
-	DDP_COMPONENT_AAL0,
-	DDP_COMPONENT_GAMMA,
-	DDP_COMPONENT_DITHER0,
 	DDP_COMPONENT_DSI0,
 };
 
@@ -610,6 +604,8 @@ static int mtk_drm_bind(struct device *dev)
 	struct drm_device *drm;
 	int ret, i;
 
+	dev_info(dev, "mtk_drm_bind: enter\n");
+
 	if (!iommu_present(&platform_bus_type))
 		return -EPROBE_DEFER;
 
@@ -637,15 +633,19 @@ static int mtk_drm_bind(struct device *dev)
 	for (i = 0; i < private->data->mmsys_dev_num; i++)
 		private->all_drm_private[i]->drm = drm;
 
+	dev_info(dev, "mtk_drm_bind: calling mtk_drm_kms_init\n");
 	ret = mtk_drm_kms_init(drm);
 	if (ret < 0)
 		goto err_free;
 
+	dev_info(dev, "mtk_drm_bind: calling drm_dev_register\n");
 	ret = drm_dev_register(drm, 0);
 	if (ret < 0)
 		goto err_deinit;
 
+	dev_info(dev, "mtk_drm_bind: calling drm_fbdev_generic_setup\n");
 	drm_fbdev_generic_setup(drm, 32);
+	dev_info(dev, "mtk_drm_bind: done\n");
 
 	return 0;
 
@@ -823,6 +823,7 @@ static int mtk_drm_probe(struct platform_device *pdev)
 	int ret;
 	int i;
 
+	dev_info(dev, "mtk_drm_probe: enter\n");
 	private = devm_kzalloc(dev, sizeof(*private), GFP_KERNEL);
 	if (!private)
 		return -ENOMEM;
@@ -938,6 +939,7 @@ static int mtk_drm_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, private);
 
+	dev_info(dev, "mtk_drm_probe: calling component_master_add_with_match\n");
 	ret = component_master_add_with_match(dev, &mtk_drm_ops, match);
 	if (ret)
 		goto err_pm;

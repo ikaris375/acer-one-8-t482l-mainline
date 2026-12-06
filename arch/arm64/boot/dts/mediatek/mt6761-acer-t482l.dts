@@ -7,6 +7,7 @@
 
 #include "mt6765.dtsi"
 #include "mt6765-bl-quirks.dtsi"
+#include "mt6761-acer-t482l-dtbo-stubs.dtsi"
 #include "mt6357.dtsi"
 #include "mt6370.dtsi"
 
@@ -16,6 +17,23 @@
 
 	chosen {
 		bootargs = "console=tty0 earlycon=mtk_uart,0x11002000,921600n8 loglevel=8";
+
+		framebuffer0: framebuffer@7ee50000 {
+			compatible = "simple-framebuffer";
+			reg = <0x00 0x7ee50000 0x00 0x3e8000>;
+			width = <800>;
+			height = <1280>;
+			stride = <3200>;
+			format = "a8r8g8b8";
+		};
+	};
+
+	reserved-memory {
+		gpu_fw_reserved: gpu-fw@5fc00000 {
+			compatible = "mediatek,gpu-fw-reserve-memory";
+			reg = <0 0x5fc00000 0 0x3000>;
+			no-map;
+		};
 	};
 
 	/delete-node/ memory@40000000;
@@ -25,23 +43,82 @@
 		reg = <0x00 0x40000000 0x00 0x80000000>;
 	};
 
-	reserved-memory {
-		ramoops@47c90000 {
-			compatible = "ramoops";
-			reg = <0x00 0x47c90000 0x00 0xe0000>;
-			record-size = <0x20000>;
-			console-size = <0x40000>;
-			pmsg-size = <0x10000>;
+	soc {
+		/delete-node/ mmc@11230000;
+
+		gpu: gpu@13000000 {
+			compatible = "mediatek,clark";
+			reg = <0 0x13000000 0 0x80000>;
+			interrupts = <GIC_SPI 203 IRQ_TYPE_LEVEL_LOW>;
+			interrupt-names = "RGX";
+			clock-frequency = <390000000>;
+			clocks = <&topckgen CLK_TOP_MFG_SEL>,
+				 <&apmixed CLK_APMIXED_MFGPLL>;
+			clock-names = "mfg", "mfgpll";
+			vcore-supply = <&mt6357_vcore_reg>;
+			power-domains = <&spm MT6765_POWER_DOMAIN_MFG_CORE0>;
+			memory-region = <&gpu_fw_reserved>;
+			status = "okay";
 		};
 	};
 
-	/* Required by stock LK bootloader to merge with minimal DTBO */
-	gpio@10005000 {
-		linux,phandle = <0xdead>;
-		phandle = <0xdead>;
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&disp_pwm 0 1000000 0>;
+		brightness-levels = <0 255>;
+		num-interpolated-steps = <255>;
+		default-brightness-level = <200>;
 	};
-	__symbols__ {
-		gpio = "/gpio@10005000";
+
+	bat: battery-cell {
+		compatible = "simple-battery";
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4400000>;
+		ocv-capacity-celsius = <25>;
+		ocv-capacity-table-0 = <4350000 100>,
+				       <4250000 90>,
+				       <4150000 80>,
+				       <4050000 70>,
+				       <3950000 60>,
+				       <3870000 50>,
+				       <3810000 40>,
+				       <3770000 30>,
+				       <3740000 20>,
+				       <3690000 10>,
+				       <3400000 0>;
+	};
+
+	battery {
+		compatible = "adc-battery";
+		io-channels = <&mt6370_adc MT6370_CHAN_VBAT>;
+		io-channel-names = "voltage";
+		monitored-battery = <&bat>;
+		power-supplies = <&mt6370_charger>;
+	};
+
+	mmc0: mmc@11230000 {
+		compatible = "mediatek,mt6765-mmc";
+		reg = <0 0x11230000 0 0x10000>,
+		      <0 0x11cd0000 0 0x1000>;
+		interrupts = <GIC_SPI 23 IRQ_TYPE_LEVEL_LOW>;
+		clocks = <&infracfg CLK_IFR_MSDC0_SRC>,
+			 <&infracfg CLK_IFR_MSDC0>,
+			 <&infracfg CLK_IFR_AP_MSDC0>,
+			 <&infracfg CLK_IFR_MSDC0_SELF>;
+		clock-names = "source", "hclk", "sys_cg", "pclk_cg";
+
+		vmmc-supply = <&mt6357_vemc_reg>;
+		vqmmc-supply = <&mt6357_vio18_reg>;
+
+		bus-width = <8>;
+		max-frequency = <52000000>;
+		non-removable;
+		no-sd;
+		no-sdio;
+		cap-mmc-hw-reset;
+		cap-mmc-highspeed;
+		bootable;
+		status = "okay";
 	};
 };
 
@@ -77,16 +154,60 @@
 	      <0 0x0c420000 0 0x20000>;  /* GICV */
 };
 
+/* MT6761 GIC SPI numbers are offset by -56 relative to mt6765.dtsi */
+&pio {
+	interrupts = <GIC_SPI 115 IRQ_TYPE_LEVEL_HIGH>;
+};
+
+&apmixed {
+	compatible = "mediatek,mt6761-apmixedsys", "syscon";
+};
+
+/* MT6761 uses mode 1 (AUX1) for MSDC0 eMMC pins, not mode 2 (AUX2) */
+&mmc0_pins_default {
+	/delete-node/ pins-cmd-clk-dat-rst;
+
+	pins-cmd-dat-rst {
+		pinmux = <PINMUX_GPIO122__FUNC_AUX1_MSDC0_CMD>,
+			 <PINMUX_GPIO123__FUNC_MSDC0_DAT0>,
+			 <PINMUX_GPIO128__FUNC_MSDC0_DAT1>,
+			 <PINMUX_GPIO125__FUNC_MSDC0_DAT2>,
+			 <PINMUX_GPIO132__FUNC_AUX1_MSDC0_DAT3>,
+			 <PINMUX_GPIO126__FUNC_MSDC0_DAT4>,
+			 <PINMUX_GPIO129__FUNC_MSDC0_DAT5>,
+			 <PINMUX_GPIO127__FUNC_MSDC0_DAT6>,
+			 <PINMUX_GPIO130__FUNC_AUX1_MSDC0_DAT7>,
+			 <PINMUX_GPIO133__FUNC_AUX1_MSDC0_RSTB>;
+		drive-strength = <4>;
+		input-enable;
+		bias-pull-up;
+	};
+
+	pins-clk {
+		pinmux = <PINMUX_GPIO124__FUNC_AUX1_MSDC0_CLK>;
+		drive-strength = <4>;
+		input-enable;
+		bias-pull-down;
+	};
+};
+
+&watchdog {
+	interrupts = <GIC_SPI 83 IRQ_TYPE_LEVEL_LOW>;
+};
+
 &pwrap {
 	status = "okay";
+	interrupts = <GIC_SPI 123 IRQ_TYPE_LEVEL_HIGH>;
 };
 
 &uart0 {
 	status = "okay";
+	interrupts = <GIC_SPI 35 IRQ_TYPE_LEVEL_LOW>;
 };
 
 &usb2 {
 	status = "okay";
+	interrupts = <GIC_SPI 17 IRQ_TYPE_LEVEL_LOW>;
 
 	usb_con: connector {
 		compatible = "usb-b-connector";
@@ -100,6 +221,32 @@
 
 &i2c0 {
 	status = "okay";
+	interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_LOW>;
+
+	touchscreen@40 {
+		compatible = "silead,gsl3670";
+		reg = <0x40>;
+		interrupt-parent = <&pio>;
+		interrupts = <1 IRQ_TYPE_EDGE_RISING>;
+		power-gpios = <&pio 177 GPIO_ACTIVE_HIGH>;
+		avdd-supply = <&mt6357_vldo28_reg>;
+		vddio-supply = <&mt6357_vio18_reg>;
+		touchscreen-size-x = <1792>;
+		touchscreen-size-y = <1120>;
+		touchscreen-swapped-x-y;
+		silead,max-fingers = <5>;
+		firmware-name = "gsl3670-acer-t482l.fw";
+	};
+};
+
+&i2c5 {
+	interrupts = <GIC_SPI 74 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&mt6370_backlight {
+	status = "okay";
+	mediatek,bled-pwm-enable;
+	mediatek,bled-pwm-hys-enable;
 };
 
 &mt6370_charger {
@@ -110,26 +257,121 @@
 	status = "okay";
 };
 
-&mmc0 {
-	status = "okay";
-
-	vmmc-supply = <&mt6357_vemc_reg>;
-	vqmmc-supply = <&mt6357_vio18_reg>;
-
-	bus-width = <8>;
-	max-frequency = <200000000>;
-	non-removable;
-	cap-mmc-hw-reset;
-	cap-mmc-highspeed;
-};
-
 &mmc1 {
 	status = "okay";
+	reg = <0 0x11240000 0 0x10000>,
+	      <0 0x11c90000 0 0x1000>;
+	interrupts = <GIC_SPI 24 IRQ_TYPE_LEVEL_LOW>;
 
 	vmmc-supply = <&mt6357_vmch_reg>;
 	vqmmc-supply = <&mt6357_vmc_reg>;
 
 	bus-width = <4>;
 	max-frequency = <200000000>;
+	no-mmc;
+	no-sdio;
 	cap-sd-highspeed;
+};
+
+&spm {
+	compatible = "mediatek,mt6761-power-controller";
+};
+
+&m4u {
+	status = "okay";
+	mediatek,larbs = <&smi_larb0>, <&smi_larb1>, <&smi_larb3>;
+};
+
+&smi_larb2 {
+	status = "disabled";
+};
+
+&gce {
+	interrupts = <GIC_SPI 98 IRQ_TYPE_LEVEL_LOW>,
+		     <GIC_SPI 99 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&pio {
+	disp_pwm_pins: disp-pwm-pins {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO43__FUNC_DISP_PWM>;
+		};
+	};
+};
+
+&disp_pwm {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&disp_pwm_pins>;
+};
+
+&mt6357_vusb33_reg {
+	regulator-always-on;
+};
+
+&mt6370_dsvpos_reg {
+	regulator-always-on;
+};
+
+&mt6370_dsvneg_reg {
+	regulator-always-on;
+};
+
+&disp_mutex {
+	status = "okay";
+	interrupts = <GIC_SPI 154 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&ovl0 {
+	status = "okay";
+	interrupts = <GIC_SPI 161 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&ovl_2l0 {
+	compatible = "mediatek,mt6765-disp-ovl-2l";
+	status = "okay";
+	interrupts = <GIC_SPI 173 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&disp_rdma0 {
+	status = "okay";
+	interrupts = <GIC_SPI 162 IRQ_TYPE_LEVEL_LOW>;
+	clocks = <&mmsys CLK_MM_DISP_RDMA0>;
+};
+
+&color {
+	status = "okay";
+	interrupts = <GIC_SPI 164 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&dither {
+	status = "okay";
+	interrupts = <GIC_SPI 168 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&mipi_tx {
+	status = "okay";
+};
+
+&dsi {
+	status = "okay";
+	interrupts = <GIC_SPI 169 IRQ_TYPE_LEVEL_LOW>;
+
+	panel@0 {
+		compatible = "acer,t482l-ili9881c";
+		reg = <0>;
+		power-supply = <&mt6370_dsvpos_reg>;
+		reset-gpios = <&pio 45 GPIO_ACTIVE_LOW>;
+		backlight = <&backlight>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&dsi0_out>;
+			};
+		};
+	};
+};
+
+&dsi0_out {
+	remote-endpoint = <&panel_in>;
 };

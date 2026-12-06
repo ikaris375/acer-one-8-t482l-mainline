@@ -78,6 +78,11 @@ static void of_device_make_bus_id(struct device *dev)
 	u64 addr;
 	u32 mask;
 
+	if (of_property_read_bool(node, "bootable")) {
+		dev_set_name(dev, "bootdevice");
+		return;
+	}
+
 	/* Construct the name, using parent nodes if necessary to ensure uniqueness */
 	while (node->parent) {
 		/*

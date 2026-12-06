@@ -724,6 +724,9 @@ static const struct mtk_thermal_data mt6765_thermal_data = {
 	.adcpnp = mt8183_adcpnp,
 	.sensor_mux_values = mt6765_mux_values,
 	.version = MTK_THERMAL_V1,
+	.apmixed_buffer_ctl_reg = APMIXED_SYS_TS_CON0,
+	.apmixed_buffer_ctl_mask = (u32) ~GENMASK(29, 28),
+	.apmixed_buffer_ctl_set = 0,
 };
 
 /*

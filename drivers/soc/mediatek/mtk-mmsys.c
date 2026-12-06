@@ -37,6 +37,34 @@ static const struct mtk_mmsys_driver_data mt2712_mmsys_driver_data = {
 	.num_routes = ARRAY_SIZE(mmsys_default_routing_table),
 };
 
+static const struct mtk_mmsys_routes mt6765_mmsys_routing_table[] = {
+	{
+		DDP_COMPONENT_OVL0, DDP_COMPONENT_RDMA0,
+		0xf3c, 0xf, 0x1,
+	}, {
+		DDP_COMPONENT_OVL0, DDP_COMPONENT_RDMA0,
+		0xf54, 0x3, 0x0,
+	}, {
+		DDP_COMPONENT_RDMA0, DDP_COMPONENT_DSI0,
+		0xf48, 0x1, 0x0,
+	}, {
+		DDP_COMPONENT_RDMA0, DDP_COMPONENT_DSI0,
+		0xf60, 0x1, 0x0,
+	}, {
+		DDP_COMPONENT_RDMA0, DDP_COMPONENT_DSI0,
+		0xf4c, 0x3, 0x0,
+	}, {
+		DDP_COMPONENT_RDMA0, DDP_COMPONENT_DSI0,
+		0xf68, 0x1, 0x0,
+	},
+};
+
+static const struct mtk_mmsys_driver_data mt6765_mmsys_driver_data = {
+	.clk_driver = "clk-mt6765-mm",
+	.routes = mt6765_mmsys_routing_table,
+	.num_routes = ARRAY_SIZE(mt6765_mmsys_routing_table),
+};
+
 static const struct mtk_mmsys_driver_data mt6779_mmsys_driver_data = {
 	.clk_driver = "clk-mt6779-mm",
 };
@@ -169,6 +197,15 @@ void mtk_mmsys_ddp_connect(struct device *dev,
 		if (cur == routes[i].from_comp && next == routes[i].to_comp)
 			mtk_mmsys_update_bits(mmsys, routes[i].addr, routes[i].mask,
 					      routes[i].val, NULL);
+	dev_info(dev, "mmsys_connect(%d->%d): CG0=0x%x f3c=0x%x f48=0x%x f4c=0x%x f54=0x%x f60=0x%x f68=0x%x\n",
+		 cur, next,
+		 readl(mmsys->regs + 0x100),
+		 readl(mmsys->regs + 0xf3c),
+		 readl(mmsys->regs + 0xf48),
+		 readl(mmsys->regs + 0xf4c),
+		 readl(mmsys->regs + 0xf54),
+		 readl(mmsys->regs + 0xf60),
+		 readl(mmsys->regs + 0xf68));
 }
 EXPORT_SYMBOL_GPL(mtk_mmsys_ddp_connect);
 
@@ -355,6 +392,7 @@ static int mtk_mmsys_probe(struct platform_device *pdev)
 	struct mtk_mmsys *mmsys;
 	int ret;
 
+	dev_info(dev, "mtk_mmsys_probe: enter\n");
 	mmsys = devm_kzalloc(dev, sizeof(*mmsys), GFP_KERNEL);
 	if (!mmsys)
 		return -ENOMEM;
@@ -389,6 +427,7 @@ static int mtk_mmsys_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, mmsys);
 
+	dev_info(dev, "mtk_mmsys_probe: registering %s\n", mmsys->data->clk_driver);
 	clks = platform_device_register_data(&pdev->dev, mmsys->data->clk_driver,
 					     PLATFORM_DEVID_AUTO, NULL, 0);
 	if (IS_ERR(clks))
@@ -398,6 +437,7 @@ static int mtk_mmsys_probe(struct platform_device *pdev)
 	if (mmsys->data->is_vppsys)
 		goto out_probe_done;
 
+	dev_info(dev, "mtk_mmsys_probe: registering mediatek-drm\n");
 	drm = platform_device_register_data(&pdev->dev, "mediatek-drm",
 					    PLATFORM_DEVID_AUTO, NULL, 0);
 	if (IS_ERR(drm)) {
@@ -407,6 +447,7 @@ static int mtk_mmsys_probe(struct platform_device *pdev)
 	mmsys->drm_pdev = drm;
 
 out_probe_done:
+	dev_info(dev, "mtk_mmsys_probe: done\n");
 	return 0;
 }
 
@@ -423,6 +464,7 @@ static int mtk_mmsys_remove(struct platform_device *pdev)
 static const struct of_device_id of_match_mtk_mmsys[] = {
 	{ .compatible = "mediatek,mt2701-mmsys", .data = &mt2701_mmsys_driver_data },
 	{ .compatible = "mediatek,mt2712-mmsys", .data = &mt2712_mmsys_driver_data },
+	{ .compatible = "mediatek,mt6765-mmsys", .data = &mt6765_mmsys_driver_data },
 	{ .compatible = "mediatek,mt6779-mmsys", .data = &mt6779_mmsys_driver_data },
 	{ .compatible = "mediatek,mt6795-mmsys", .data = &mt6795_mmsys_driver_data },
 	{ .compatible = "mediatek,mt6797-mmsys", .data = &mt6797_mmsys_driver_data },

@@ -44,6 +44,7 @@ static const char *const gab_chan_name[] = {
 struct gab {
 	struct power_supply *psy;
 	struct power_supply_desc psy_desc;
+	struct power_supply_battery_info *bat_info;
 	struct iio_channel *channel[GAB_MAX_CHAN_TYPE];
 	struct delayed_work bat_work;
 	int status;
@@ -102,6 +103,7 @@ static int gab_get_property(struct power_supply *psy,
 		enum power_supply_property psp, union power_supply_propval *val)
 {
 	struct gab *adc_bat = to_generic_bat(psy);
+	int ret, voltage_uv;
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
@@ -115,6 +117,15 @@ static int gab_get_property(struct power_supply *psy,
 		return gab_read_channel(adc_bat, GAB_POWER, &val->intval);
 	case POWER_SUPPLY_PROP_TEMP:
 		return gab_read_channel(adc_bat, GAB_TEMP, &val->intval);
+	case POWER_SUPPLY_PROP_CAPACITY:
+		if (!adc_bat->bat_info)
+			return -ENODATA;
+		ret = gab_read_channel(adc_bat, GAB_VOLTAGE, &voltage_uv);
+		if (ret < 0)
+			return ret;
+		val->intval = power_supply_batinfo_ocv2cap(adc_bat->bat_info,
+							   voltage_uv, 250);
+		return 0;
 	default:
 		return -EINVAL;
 	}
@@ -151,6 +162,13 @@ static irqreturn_t gab_charged(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
+static void gab_put_battery_info(void *data)
+{
+	struct gab *adc_bat = data;
+
+	power_supply_put_battery_info(adc_bat->psy, adc_bat->bat_info);
+}
+
 static int gab_probe(struct platform_device *pdev)
 {
 	struct gab *adc_bat;
@@ -161,6 +179,8 @@ static int gab_probe(struct platform_device *pdev)
 	int chan;
 	int index = ARRAY_SIZE(gab_props);
 	bool any = false;
+	bool has_bat_info = of_property_read_bool(pdev->dev.of_node,
+						  "monitored-battery");
 
 	adc_bat = devm_kzalloc(&pdev->dev, sizeof(*adc_bat), GFP_KERNEL);
 	if (!adc_bat)
@@ -183,7 +203,7 @@ static int gab_probe(struct platform_device *pdev)
 	 */
 	properties = devm_kcalloc(&pdev->dev,
 				  ARRAY_SIZE(gab_props) +
-				  ARRAY_SIZE(gab_chan_name),
+				  ARRAY_SIZE(gab_chan_name) + 1,
 				  sizeof(*properties),
 				  GFP_KERNEL);
 	if (!properties)
@@ -220,6 +240,9 @@ static int gab_probe(struct platform_device *pdev)
 	if (!any)
 		return dev_err_probe(&pdev->dev, -ENODEV, "Failed to get any ADC channel\n");
 
+	if (has_bat_info && adc_bat->channel[GAB_VOLTAGE])
+		properties[index++] = POWER_SUPPLY_PROP_CAPACITY;
+
 	/*
 	 * Total number of properties is equal to static properties
 	 * plus the dynamic properties.Some properties may not be set
@@ -232,6 +255,21 @@ static int gab_probe(struct platform_device *pdev)
 	adc_bat->psy = devm_power_supply_register(&pdev->dev, psy_desc, &psy_cfg);
 	if (IS_ERR(adc_bat->psy))
 		return dev_err_probe(&pdev->dev, PTR_ERR(adc_bat->psy), "Failed to register power-supply device\n");
+
+	if (has_bat_info && adc_bat->channel[GAB_VOLTAGE]) {
+		ret = power_supply_get_battery_info(adc_bat->psy,
+						    &adc_bat->bat_info);
+		if (ret) {
+			dev_warn(&pdev->dev, "Failed to get battery info: %d\n", ret);
+			adc_bat->bat_info = NULL;
+		} else {
+			ret = devm_add_action_or_reset(&pdev->dev,
+						       gab_put_battery_info,
+						       adc_bat);
+			if (ret)
+				return ret;
+		}
+	}
 
 	ret = devm_delayed_work_autocancel(&pdev->dev, &adc_bat->bat_work, gab_work);
 	if (ret)

@@ -18,7 +18,7 @@
 
 #define DISP_COLOR_CFG_MAIN			0x0400
 #define DISP_COLOR_START_MT2701			0x0f00
-#define DISP_COLOR_START_MT6765			0xfc00
+#define DISP_COLOR_START_MT6765			0x0c00
 #define DISP_COLOR_START_MT8167			0x0400
 #define DISP_COLOR_START_MT8173			0x0c00
 #define DISP_COLOR_START(comp)			((comp)->data->color_offset)

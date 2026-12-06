@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * Stub nodes and __symbols__ required so stock LK bootloader can apply
+ * the stock dtbo partition onto the mainline DTB without modifying real
+ * mainline device nodes or touching the stock dtbo partition.
+ */
+
+/ {
+	chosen {
+		linux,phandle = <0xdead00>;
+		phandle = <0xdead00>;
+	};
+
+	gpio@10005000 {
+		linux,phandle = <0xdead>;
+		phandle = <0xdead>;
+	};
+
+	dtbo-stubs {
+		status = "disabled";
+
+		odm { linux,phandle = <0xdead01>; phandle = <0xdead01>; };
+		i2c0 { linux,phandle = <0xdead02>; phandle = <0xdead02>; };
+		i2c1 { linux,phandle = <0xdead03>; phandle = <0xdead03>; };
+		i2c2 { linux,phandle = <0xdead04>; phandle = <0xdead04>; };
+		i2c3 { linux,phandle = <0xdead05>; phandle = <0xdead05>; };
+		i2c4 { linux,phandle = <0xdead06>; phandle = <0xdead06>; };
+		i2c5 { linux,phandle = <0xdead07>; phandle = <0xdead07>; };
+		i2c6 { linux,phandle = <0xdead08>; phandle = <0xdead08>; };
+		i2c7 { linux,phandle = <0xdead09>; phandle = <0xdead09>; };
+		i2c8 { linux,phandle = <0xdead0a>; phandle = <0xdead0a>; };
+		i2c9 { linux,phandle = <0xdead0b>; phandle = <0xdead0b>; };
+		touch { linux,phandle = <0xdead0c>; phandle = <0xdead0c>; };
+		pio { linux,phandle = <0xdead0d>; phandle = <0xdead0d>; };
+		accdet { linux,phandle = <0xdead0e>; phandle = <0xdead0e>; };
+		mt6370_pmu { linux,phandle = <0xdead0f>; phandle = <0xdead0f>; };
+		lk_charger { linux,phandle = <0xdead10>; phandle = <0xdead10>; };
+		charger { linux,phandle = <0xdead11>; phandle = <0xdead11>; };
+		consys { linux,phandle = <0xdead12>; phandle = <0xdead12>; };
+		audgpio { linux,phandle = <0xdead13>; phandle = <0xdead13>; };
+		kd_camera_hw1 { linux,phandle = <0xdead14>; phandle = <0xdead14>; };
+		otg_iddig { linux,phandle = <0xdead15>; phandle = <0xdead15>; };
+		mt_pmic_vldo28_ldo_reg { linux,phandle = <0xdead16>; phandle = <0xdead16>; };
+		msdc1 { linux,phandle = <0xdead17>; phandle = <0xdead17>; };
+		auxadc { linux,phandle = <0xdead18>; phandle = <0xdead18>; };
+		pmic_clock_buffer_ctrl { linux,phandle = <0xdead19>; phandle = <0xdead19>; };
+		gpio_usage_mapping { linux,phandle = <0xdead1a>; phandle = <0xdead1a>; };
+		msdc1_ins { linux,phandle = <0xdead1b>; phandle = <0xdead1b>; };
+		subpmic_pmu_eint { linux,phandle = <0xdead1c>; phandle = <0xdead1c>; };
+		rt9465_slave_chr { linux,phandle = <0xdead1d>; phandle = <0xdead1d>; };
+		tcpc_pd { linux,phandle = <0xdead1e>; phandle = <0xdead1e>; };
+		dsi_te { linux,phandle = <0xdead1f>; phandle = <0xdead1f>; };
+		main_pmic { linux,phandle = <0xdead20>; phandle = <0xdead20>; };
+		md1_sim1_hot_plug_eint { linux,phandle = <0xdead21>; phandle = <0xdead21>; };
+		md1_sim2_hot_plug_eint { linux,phandle = <0xdead22>; phandle = <0xdead22>; };
+		mt_pmic_vcama_ldo_reg { linux,phandle = <0xdead23>; phandle = <0xdead23>; };
+		mt_pmic_vsim1_ldo_reg { linux,phandle = <0xdead24>; phandle = <0xdead24>; };
+		mt_pmic_vsim2_ldo_reg { linux,phandle = <0xdead25>; phandle = <0xdead25>; };
+		mt_pmic_vcamd_ldo_reg { linux,phandle = <0xdead26>; phandle = <0xdead26>; };
+		mt_pmic_vcamio_ldo_reg { linux,phandle = <0xdead27>; phandle = <0xdead27>; };
+		keypad { linux,phandle = <0xdead28>; phandle = <0xdead28>; };
+	};
+
+	__symbols__ {
+		chosen = "/chosen";
+		gpio = "/gpio@10005000";
+		odm = "/dtbo-stubs/odm";
+		i2c0 = "/dtbo-stubs/i2c0";
+		i2c1 = "/dtbo-stubs/i2c1";
+		i2c2 = "/dtbo-stubs/i2c2";
+		i2c3 = "/dtbo-stubs/i2c3";
+		i2c4 = "/dtbo-stubs/i2c4";
+		i2c5 = "/dtbo-stubs/i2c5";
+		i2c6 = "/dtbo-stubs/i2c6";
+		i2c7 = "/dtbo-stubs/i2c7";
+		i2c8 = "/dtbo-stubs/i2c8";
+		i2c9 = "/dtbo-stubs/i2c9";
+		touch = "/dtbo-stubs/touch";
+		pio = "/dtbo-stubs/pio";
+		accdet = "/dtbo-stubs/accdet";
+		mt6370_pmu = "/dtbo-stubs/mt6370_pmu";
+		lk_charger = "/dtbo-stubs/lk_charger";
+		charger = "/dtbo-stubs/charger";
+		consys = "/dtbo-stubs/consys";
+		audgpio = "/dtbo-stubs/audgpio";
+		kd_camera_hw1 = "/dtbo-stubs/kd_camera_hw1";
+		otg_iddig = "/dtbo-stubs/otg_iddig";
+		mt_pmic_vldo28_ldo_reg = "/dtbo-stubs/mt_pmic_vldo28_ldo_reg";
+		msdc1 = "/dtbo-stubs/msdc1";
+		auxadc = "/dtbo-stubs/auxadc";
+		pmic_clock_buffer_ctrl = "/dtbo-stubs/pmic_clock_buffer_ctrl";
+		gpio_usage_mapping = "/dtbo-stubs/gpio_usage_mapping";
+		msdc1_ins = "/dtbo-stubs/msdc1_ins";
+		subpmic_pmu_eint = "/dtbo-stubs/subpmic_pmu_eint";
+		rt9465_slave_chr = "/dtbo-stubs/rt9465_slave_chr";
+		tcpc_pd = "/dtbo-stubs/tcpc_pd";
+		dsi_te = "/dtbo-stubs/dsi_te";
+		main_pmic = "/dtbo-stubs/main_pmic";
+		md1_sim1_hot_plug_eint = "/dtbo-stubs/md1_sim1_hot_plug_eint";
+		md1_sim2_hot_plug_eint = "/dtbo-stubs/md1_sim2_hot_plug_eint";
+		mt_pmic_vcama_ldo_reg = "/dtbo-stubs/mt_pmic_vcama_ldo_reg";
+		mt_pmic_vsim1_ldo_reg = "/dtbo-stubs/mt_pmic_vsim1_ldo_reg";
+		mt_pmic_vsim2_ldo_reg = "/dtbo-stubs/mt_pmic_vsim2_ldo_reg";
+		mt_pmic_vcamd_ldo_reg = "/dtbo-stubs/mt_pmic_vcamd_ldo_reg";
+		mt_pmic_vcamio_ldo_reg = "/dtbo-stubs/mt_pmic_vcamio_ldo_reg";
+		keypad = "/dtbo-stubs/keypad";
+	};
+};
