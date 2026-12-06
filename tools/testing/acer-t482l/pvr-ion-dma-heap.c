@@ -66,6 +66,13 @@ int ion_alloc_fd(int fd, unsigned long length, unsigned long alignment,
     return 0;
 }
 
+/* A legacy ION handle is represented by an owned DMA-BUF descriptor. */
+int ion_alloc(int fd, unsigned long length, unsigned long alignment,
+              unsigned int heaps, unsigned int flags, int *handle)
+{
+    return ion_alloc_fd(fd, length, alignment, heaps, flags, handle);
+}
+
 int ion_import(int fd, int buffer_fd, int *handle)
 {
     (void)fd;
