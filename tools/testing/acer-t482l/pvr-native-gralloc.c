@@ -1,7 +1,11 @@
 /* Exercise the stock gralloc1 HAL with an Android client-target descriptor. */
+#include <fcntl.h>
 #include <stdint.h>
+#include <unistd.h>
 #include <stdio.h>
 
+extern void *dlopen(const char *, int);
+extern void *dlsym(void *, const char *);
 extern int hw_get_module(const char *, const void **);
 extern void _exit(int) __attribute__((noreturn));
 
@@ -74,12 +78,44 @@ void run(void)
     result("Query gralloc stride", stride(device, buffer, &pixels));
     dprintf(2, "Native handle: %d fds, %d ints, plane 0 fd %d, stride %u pixels\n",
             buffer->num_fds, buffer->num_ints, buffer->data[0], pixels);
+    void *drm = dlopen("/vendor/lib64/libdrm.so", 2);
+    int (*import)(int, int, unsigned *) = drm ? dlsym(drm, "drmPrimeFDToHandle") : 0;
+    int (*add_fb)(int, unsigned, unsigned, unsigned, const unsigned *,
+                  const unsigned *, const unsigned *, unsigned *, unsigned) =
+        drm ? dlsym(drm, "drmModeAddFB2") : 0;
+    int (*remove_fb)(int, unsigned) = drm ? dlsym(drm, "drmModeRmFB") : 0;
+    int card = open("/dev/dri/card1", O_RDWR | O_CLOEXEC);
+    result("Open MediaTek DRM PRIME interface", card < 0 || !import || !add_fb || !remove_fb);
+    unsigned framebuffers = 0;
+    const unsigned abgr8888 = 'A' | ('B' << 8) | ('2' << 16) | ('4' << 24);
+    const unsigned pitches[4] = {pixels * 4};
+    const unsigned offsets[4] = {0};
+    for (int i = 0; i < buffer->num_fds; i++) {
+        unsigned handle = 0;
+        int fd = buffer->data[i];
+        int status = fd >= 0 ? import(card, fd, &handle) : -1;
+        dprintf(2, "Native handle slot %d: fd %d, MediaTek PRIME import %d\n", i, fd, status);
+        if (!status) {
+            const unsigned handles[4] = {handle};
+            unsigned fb;
+            int registered = add_fb(card, 800, 1280, abgr8888, handles, pitches,
+                                    offsets, &fb, 0);
+            dprintf(2, "Native handle slot %d: DMA-BUF size %lld, framebuffer registration %d\n",
+                    i, (long long)lseek(fd, 0, SEEK_END), registered);
+            if (!registered) {
+                result("Remove test framebuffer", remove_fb(card, fb));
+                framebuffers++;
+            }
+        }
+    }
+    close(card);
     if (buffer->num_fds + buffer->num_ints > 7)
         dprintf(2, "Existing HWC assumed pitch field at offset 40: %d (expected %u bytes)\n",
                 buffer->data[7], pixels * 4);
     result("Release client target", release(device, buffer));
     result("Destroy descriptor", destroy(device, descriptor));
     result("Close gralloc device", common->close(common));
+    result("Native handle backs a MediaTek framebuffer", !framebuffers);
     _exit(0);
 }
 
