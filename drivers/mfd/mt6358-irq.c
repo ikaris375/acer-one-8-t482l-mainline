@@ -91,6 +91,18 @@ static void pmic_irq_disable(struct irq_data *data)
 	irqd->enable_hwirq[hwirq] = false;
 }
 
+static int pmic_irq_set_wake(struct irq_data *data, unsigned int on)
+{
+	struct mt6397_chip *chip = irq_data_get_irq_chip_data(data);
+
+	/*
+	 * PMIC interrupts are nested behind the PMIC-wrapper IRQ. Propagate
+	 * wake configuration to that SoC interrupt so a PMIC wake source can
+	 * actually wake the application processor from suspend.
+	 */
+	return irq_set_irq_wake(chip->irq, on);
+}
+
 static void pmic_irq_lock(struct irq_data *data)
 {
 	struct mt6397_chip *chip = irq_data_get_irq_chip_data(data);
@@ -131,11 +143,11 @@ static void pmic_irq_sync_unlock(struct irq_data *data)
 
 static struct irq_chip mt6358_irq_chip = {
 	.name = "mt6358-irq",
-	.flags = IRQCHIP_SKIP_SET_WAKE,
 	.irq_enable = pmic_irq_enable,
 	.irq_disable = pmic_irq_disable,
 	.irq_bus_lock = pmic_irq_lock,
 	.irq_bus_sync_unlock = pmic_irq_sync_unlock,
+	.irq_set_wake = pmic_irq_set_wake,
 };
 
 static void mt6358_irq_sp_handler(struct mt6397_chip *chip,
