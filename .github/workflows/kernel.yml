@@ -1,4 +1,4 @@
-name: Acer T482L Mainline Kernel Build
+name: Acer T482L Android Boot Image
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -18,22 +18,39 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison device-tree-compiler flex gcc-aarch64-linux-gnu libelf-dev libncurses-dev libssl-dev make python-is-python3
+          sudo apt-get install -y bc bison device-tree-compiler flex gcc-aarch64-linux-gnu libelf-dev libncurses-dev libssl-dev make mkbootimg python-is-python3
 
-      - name: Build Image.gz and mt6761-acer-t482l.dtb
+      - name: Build kernel and device tree
         env:
           ARCH: arm64
           CROSS_COMPILE: aarch64-linux-gnu-
           JOBS: 2
         run: |
           ./build.sh
-          test -s out/acer_t482l/arch/arm64/boot/Image.gz
-          test -s out/acer_t482l/arch/arm64/boot/dts/mediatek/mt6761-acer-t482l.dtb
 
-      - name: Upload kernel and DTB artifacts
+      - name: Package Android boot image
+        run: tools/testing/acer-t482l/package-boot.sh
+
+      - name: Upload boot image artifact
         uses: actions/upload-artifact@v4
         with:
-          name: acer-t482l-mainline
+          name: acer-t482l-boot-${{ github.sha }}
           path: |
-            out/acer_t482l/arch/arm64/boot/Image.gz
-            out/acer_t482l/arch/arm64/boot/dts/mediatek/mt6761-acer-t482l.dtb
+            out/release/boot.img
+            out/release/boot.img.sha256
+
+      - name: Publish GitHub Release for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="kernel-${GITHUB_SHA}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" out/release/boot.img out/release/boot.img.sha256 --clobber
+          else
+            gh release create "$tag" \
+              out/release/boot.img \
+              out/release/boot.img.sha256 \
+              --target "$GITHUB_SHA" \
+              --title "Acer T482L Linux 6.5 ${GITHUB_SHA::12}" \
+              --notes "Automated boot image built from commit ${GITHUB_SHA}. This release contains the Android boot image and SHA-256 checksum."
+          fi
