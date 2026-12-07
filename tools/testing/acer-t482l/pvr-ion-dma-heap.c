@@ -146,7 +146,7 @@ int ion_open(void)
 int mt_ion_open(const char *name)
 {
     (void)name;
-    return ion_open();
+    return open("/dev/ion", read_write | close_on_exec);
 }
 
 int ion_close(int fd)
@@ -157,6 +157,10 @@ int ion_close(int fd)
 int ion_alloc_fd(int fd, unsigned long length, unsigned long alignment,
                  unsigned int heaps, unsigned int flags, int *buffer_fd)
 {
+    int heap_fd;
+    int result;
+
+    (void)fd;
     if (!length || !buffer_fd)
         return -bad_address;
     if (!(heaps & (system_heap | multimedia_heap)) ||
@@ -168,8 +172,17 @@ int ion_alloc_fd(int fd, unsigned long length, unsigned long alignment,
         .length = length,
         .fd_flags = read_write | close_on_exec,
     };
-    if (ioctl(fd, DMA_HEAP_ALLOC, &request) < 0)
+    heap_fd = ion_open();
+    if (heap_fd < 0)
         return -*__errno();
+    result = ioctl(heap_fd, DMA_HEAP_ALLOC, &request);
+    if (result < 0)
+        result = -*__errno();
+    else
+        result = 0;
+    close(heap_fd);
+    if (result)
+        return result;
     *buffer_fd = request.fd;
     return 0;
 }
