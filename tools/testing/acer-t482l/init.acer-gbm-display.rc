@@ -1,0 +1,4 @@
+# GBM opens the same DRM primary node for allocation and scanout. Start the
+# composer before class_start hal so it acquires DRM master for modesetting.
+on post-fs-data && property:ro.hardware.gralloc=gbm
+    start vendor.hwcomposer-2-1

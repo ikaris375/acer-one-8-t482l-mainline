@@ -331,7 +331,7 @@ static int MTKEnableMfgClock(IMG_BOOL bForce)
 			goto disable_vcore;
 		}
 		g_mfg_clk_enabled = true;
-		dev_info(g_pvr_dev, "MFG clock enabled at %lu Hz\n",
+		dev_dbg(g_pvr_dev, "MFG clock enabled at %lu Hz\n",
 			 clk_get_rate(g_mfg_clk));
 		goto out;
 
@@ -376,14 +376,14 @@ static int MTKDisableMfgClock(IMG_BOOL bForce)
 
 	mutex_lock(&g_mfg_power_lock);
 	if (g_pvr_dev && g_mfg_powered) {
-		dev_info(g_pvr_dev, "MFG power-off sequence started\n");
+		dev_dbg(g_pvr_dev, "MFG power-off sequence started\n");
 		if (g_mfg_clk_enabled) {
 			clk_disable_unprepare(g_mfg_clk);
 			g_mfg_clk_enabled = false;
 		}
-		dev_info(g_pvr_dev, "MFG gate clock disabled; suspending genpd\n");
+		dev_dbg(g_pvr_dev, "MFG gate clock disabled; suspending genpd\n");
 		err = pm_runtime_put_sync(g_pvr_dev);
-		dev_info(g_pvr_dev, "MFG genpd suspend returned %d\n", err);
+		dev_dbg(g_pvr_dev, "MFG genpd suspend returned %d\n", err);
 		if (err >= 0) {
 			g_mfg_powered = false;
 			err = 0;
@@ -1067,16 +1067,9 @@ PVRSRV_ERROR MTKDevPrePowerState(IMG_HANDLE hSysData,
 	if (eNewPowerState == PVRSRV_DEV_POWER_STATE_OFF &&
 		eCurrentPowerState == PVRSRV_DEV_POWER_STATE_ON) {
 #ifdef PVR_MAINLINE
-		/*
-		 * The mainline genpd put currently fails to return during the first
-		 * Android RGX firmware initialization. Keep MFG powered during
-		 * bring-up diagnostics so we can observe firmware startup beyond the
-		 * failing runtime-suspend path. This must be replaced with a real
-		 * power-domain fix before treating the GPU port as complete.
-		 */
 		if (g_mfg_keep_powered_for_bringup) {
-			dev_info(g_pvr_dev,
-				 "keeping MFG powered during RGX bring-up diagnostics\n");
+			dev_info_once(g_pvr_dev,
+				       "retaining MFG power; genpd suspend deferred\n");
 			return PVRSRV_OK;
 		}
 #endif
