@@ -8,7 +8,9 @@
 #include <linux/err.h>
 #include <linux/errno.h>
 #include <linux/kernel.h>
+#include <linux/leds.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/of_device.h>
 
 #include <linux/gpio/consumer.h>
@@ -42,6 +44,7 @@ struct ili9881c_desc {
 	const size_t init_length;
 	const struct drm_display_mode *mode;
 	const unsigned long mode_flags;
+	bool dcs_backlight;
 };
 
 struct ili9881c {
@@ -51,6 +54,10 @@ struct ili9881c {
 
 	struct regulator	*power;
 	struct gpio_desc	*reset;
+	struct led_classdev backlight_led;
+	struct mutex backlight_lock;
+	unsigned int backlight_level;
+	bool backlight_enabled;
 
 	enum drm_panel_orientation	orientation;
 };
@@ -857,7 +864,6 @@ static const struct ili9881c_instr acer_t482l_init[] = {
 	ILI9881C_COMMAND_INSTR(0xd3, 0x3f),
 	ILI9881C_SWITCH_PAGE_INSTR(0x00),
 	ILI9881C_COMMAND_INSTR(0x53, 0x24),
-	ILI9881C_COMMAND_INSTR(0x51, 0xff),
 };
 
 static inline struct ili9881c *panel_to_ili9881c(struct drm_panel *panel)
@@ -898,6 +904,23 @@ static int ili9881c_send_cmd_data(struct ili9881c *ctx, u8 cmd, u8 data)
 		return ret;
 
 	return 0;
+}
+
+static int ili9881c_backlight_set(struct led_classdev *led_cdev,
+				  enum led_brightness brightness)
+{
+	struct ili9881c *ctx = container_of(led_cdev, struct ili9881c,
+						    backlight_led);
+	int ret = 0;
+
+	mutex_lock(&ctx->backlight_lock);
+	ctx->backlight_level = brightness;
+	if (ctx->backlight_enabled)
+		ret = ili9881c_send_cmd_data(ctx, MIPI_DCS_SET_DISPLAY_BRIGHTNESS,
+					      brightness);
+	mutex_unlock(&ctx->backlight_lock);
+
+	return ret;
 }
 
 static int ili9881c_prepare(struct drm_panel *panel)
@@ -959,16 +982,37 @@ static int ili9881c_enable(struct drm_panel *panel)
 		return ret;
 
 	msleep(20);
-	ili9881c_send_cmd_data(ctx, 0x51, 0xff);
+	if (ctx->desc->dcs_backlight) {
+		mutex_lock(&ctx->backlight_lock);
+		ctx->backlight_enabled = true;
+		ret = ili9881c_send_cmd_data(ctx,
+					     MIPI_DCS_SET_DISPLAY_BRIGHTNESS,
+					     ctx->backlight_level);
+		if (ret)
+			ctx->backlight_enabled = false;
+		mutex_unlock(&ctx->backlight_lock);
+	} else {
+		ret = ili9881c_send_cmd_data(ctx, MIPI_DCS_SET_DISPLAY_BRIGHTNESS,
+					     0xff);
+	}
 
-	return 0;
+	return ret;
 }
 
 static int ili9881c_disable(struct drm_panel *panel)
 {
 	struct ili9881c *ctx = panel_to_ili9881c(panel);
+	int ret;
 
-	return mipi_dsi_dcs_set_display_off(ctx->dsi);
+	if (ctx->desc->dcs_backlight)
+		mutex_lock(&ctx->backlight_lock);
+	ret = mipi_dsi_dcs_set_display_off(ctx->dsi);
+	if (ctx->desc->dcs_backlight) {
+		ctx->backlight_enabled = false;
+		mutex_unlock(&ctx->backlight_lock);
+	}
+
+	return ret;
 }
 
 static int ili9881c_unprepare(struct drm_panel *panel)
@@ -1110,6 +1154,8 @@ static int ili9881c_dsi_probe(struct mipi_dsi_device *dsi)
 	mipi_dsi_set_drvdata(dsi, ctx);
 	ctx->dsi = dsi;
 	ctx->desc = of_device_get_match_data(&dsi->dev);
+	ctx->backlight_level = 0xff;
+	mutex_init(&ctx->backlight_lock);
 
 	drm_panel_init(&ctx->panel, &dsi->dev, &ili9881c_funcs,
 		       DRM_MODE_CONNECTOR_DSI);
@@ -1134,6 +1180,20 @@ static int ili9881c_dsi_probe(struct mipi_dsi_device *dsi)
 	ret = drm_panel_of_backlight(&ctx->panel);
 	if (ret)
 		return ret;
+
+	if (ctx->desc->dcs_backlight) {
+		ctx->backlight_led.name = "lcd-backlight";
+		ctx->backlight_led.max_brightness = 0xff;
+		ctx->backlight_led.brightness = ctx->backlight_level;
+		ctx->backlight_led.brightness_set_blocking =
+			ili9881c_backlight_set;
+
+		ret = devm_led_classdev_register(&dsi->dev,
+						&ctx->backlight_led);
+		if (ret)
+			return dev_err_probe(&dsi->dev, ret,
+					     "failed to register DCS backlight LED\n");
+	}
 
 	drm_panel_add(&ctx->panel);
 
@@ -1180,6 +1240,7 @@ static const struct ili9881c_desc acer_t482l_desc = {
 	.mode = &acer_t482l_default_mode,
 	.mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
 		      MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_NO_EOT_PACKET,
+	.dcs_backlight = true,
 };
 
 static const struct of_device_id ili9881c_of_match[] = {
