@@ -3,6 +3,7 @@
  * Copyright (C) 2017-2018, Bootlin
  */
 
+#include <linux/backlight.h>
 #include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/err.h>
@@ -915,7 +916,10 @@ static int ili9881c_backlight_set(struct led_classdev *led_cdev,
 
 	mutex_lock(&ctx->backlight_lock);
 	ctx->backlight_level = brightness;
-	if (ctx->backlight_enabled)
+	if (ctx->panel.backlight)
+		ret = backlight_device_set_brightness(ctx->panel.backlight,
+						      brightness);
+	else if (ctx->backlight_enabled)
 		ret = ili9881c_send_cmd_data(ctx, MIPI_DCS_SET_DISPLAY_BRIGHTNESS,
 					      brightness);
 	mutex_unlock(&ctx->backlight_lock);
@@ -982,7 +986,7 @@ static int ili9881c_enable(struct drm_panel *panel)
 		return ret;
 
 	msleep(20);
-	if (ctx->desc->dcs_backlight) {
+	if (ctx->desc->dcs_backlight && !ctx->panel.backlight) {
 		mutex_lock(&ctx->backlight_lock);
 		ctx->backlight_enabled = true;
 		ret = ili9881c_send_cmd_data(ctx,
