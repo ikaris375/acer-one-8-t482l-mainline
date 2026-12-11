@@ -265,7 +265,7 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6761[] = {
 		.pwr_sta2nd_offs = 0x184,
 		.sram_pdn_bits = GENMASK(8, 8),
 		.sram_pdn_ack_bits = GENMASK(12, 12),
-		.caps = MTK_SCPD_KEEP_DEFAULT_OFF,
+		.caps = MTK_SCPD_KEEP_DEFAULT_OFF | MTK_SCPD_NO_POWER_OFF,
 		.bp_infracfg = {
 			BUS_PROT_WR_IGN(BIT(25), MT8183_TOP_AXI_PROT_EN_1_SET,
 					MT8183_TOP_AXI_PROT_EN_1_CLR,
@@ -302,7 +302,7 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6761[] = {
 		.ctl_offs = 0x334,
 		.pwr_sta_offs = 0x180,
 		.pwr_sta2nd_offs = 0x184,
-		.caps = MTK_SCPD_KEEP_DEFAULT_OFF,
+		.caps = MTK_SCPD_KEEP_DEFAULT_OFF | MTK_SCPD_NO_POWER_OFF,
 	},
 	[MT6765_POWER_DOMAIN_MFG_CORE0] = {
 		.name = "mfg_core0",
@@ -312,7 +312,7 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6761[] = {
 		.pwr_sta2nd_offs = 0x184,
 		.sram_pdn_bits = GENMASK(8, 8),
 		.sram_pdn_ack_bits = GENMASK(12, 12),
-		.caps = MTK_SCPD_KEEP_DEFAULT_OFF,
+		.caps = MTK_SCPD_KEEP_DEFAULT_OFF | MTK_SCPD_NO_POWER_OFF,
 	},
 	[MT6765_POWER_DOMAIN_CAM] = {
 		.name = "cam",

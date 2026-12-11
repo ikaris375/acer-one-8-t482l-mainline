@@ -270,6 +270,10 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 	bool tmp;
 	int ret;
 
+	/* Temporary bring-up guard for domains whose power-off freezes the SoC */
+	if (MTK_SCPD_CAPS(pd, MTK_SCPD_NO_POWER_OFF))
+		return 0;
+
 	ret = scpsys_bus_protect_enable(pd);
 	if (ret < 0)
 		return ret;

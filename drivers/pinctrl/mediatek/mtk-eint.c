@@ -12,6 +12,7 @@
 #include <linux/delay.h>
 #include <linux/err.h>
 #include <linux/gpio/driver.h>
+#include <linux/interrupt.h>
 #include <linux/io.h>
 #include <linux/irqchip/chained_irq.h>
 #include <linux/irqdomain.h>
@@ -231,6 +232,10 @@ static int mtk_eint_irq_set_wake(struct irq_data *d, unsigned int on)
 	else
 		eint->wake_mask[reg] &= ~BIT(shift);
 
+	if (d->hwirq == 144)
+		dev_info(eint->dev, "EINT%lu wake=%u mask=%#x\n",
+			 d->hwirq, on, eint->wake_mask[reg]);
+
 	return 0;
 }
 
@@ -352,6 +357,11 @@ static void mtk_eint_irq_handler(struct irq_desc *desc)
 			index = eint_num + offset;
 			status &= ~BIT(offset);
 
+			if (index == 144)
+				dev_info_ratelimited(eint->dev,
+					"dispatching PMIC EINT144 (wake-mask=%u)\n",
+					!!(eint->wake_mask[mask_offset] & BIT(offset)));
+
 			/*
 			 * If we get an interrupt on pin that was only required
 			 * for wake (but no real interrupt requested), mask the
@@ -403,6 +413,8 @@ static void mtk_eint_irq_handler(struct irq_desc *desc)
 
 int mtk_eint_do_suspend(struct mtk_eint *eint)
 {
+	dev_info(eint->dev, "suspend: EINT144 wake=%u parent_irq=%d\n",
+		 !!(eint->wake_mask[144 >> 5] & BIT(144 & 0x1f)), eint->irq);
 	mtk_eint_chip_write_mask(eint, eint->base, eint->wake_mask);
 
 	return 0;
@@ -411,6 +423,8 @@ EXPORT_SYMBOL_GPL(mtk_eint_do_suspend);
 
 int mtk_eint_do_resume(struct mtk_eint *eint)
 {
+	dev_info(eint->dev, "resume: EINT144 wake=%u parent_irq=%d\n",
+		 !!(eint->wake_mask[144 >> 5] & BIT(144 & 0x1f)), eint->irq);
 	mtk_eint_chip_write_mask(eint, eint->base, eint->cur_mask);
 
 	return 0;
@@ -487,7 +501,7 @@ EXPORT_SYMBOL_GPL(mtk_eint_find_irq);
 
 int mtk_eint_do_init(struct mtk_eint *eint)
 {
-	int i;
+	int i, ret;
 
 	/* If clients don't assign a specific regs, let's use generic one */
 	if (!eint->regs)
@@ -532,6 +546,19 @@ int mtk_eint_do_init(struct mtk_eint *eint)
 
 	irq_set_chained_handler_and_data(eint->irq, mtk_eint_irq_handler,
 					 eint);
+
+	/*
+	 * All EINTs share this chained GIC parent. Mark it as a wake IRQ once;
+	 * the EINT wake mask below the parent decides which pins can wake the SoC.
+	 * Doing this here avoids recursively taking the parent IRQ descriptor lock
+	 * from a child EINT's irq_set_wake callback.
+	 */
+	ret = irq_set_irq_wake(eint->irq, 1);
+	if (ret) {
+		dev_err(eint->dev, "failed to enable EINT parent wake IRQ %d: %d\n",
+			eint->irq, ret);
+		return ret;
+	}
 
 	return 0;
 }

@@ -250,6 +250,9 @@ static int mtk_pmic_keys_suspend(struct device *dev)
 	struct mtk_pmic_keys *keys = dev_get_drvdata(dev);
 	int index, ret;
 
+	dev_info(dev, "suspending PMIC keys; power-key wake %s\n",
+		 device_may_wakeup(dev) ? "enabled" : "disabled");
+
 	for (index = 0; index < MTK_PMIC_MAX_KEY_COUNT; index++) {
 		if (keys->keys[index].wakeup) {
 			ret = enable_irq_wake(keys->keys[index].irq);
@@ -258,6 +261,9 @@ static int mtk_pmic_keys_suspend(struct device *dev)
 					keys->keys[index].irq, ret);
 				goto err_disable_wake;
 			}
+			if (keys->keys[index].keycode == KEY_POWER)
+				dev_info(dev, "power-key wake enabled on IRQ %d\n",
+					 keys->keys[index].irq);
 
 			if (keys->keys[index].irq_r > 0) {
 				ret = enable_irq_wake(keys->keys[index].irq_r);
@@ -331,6 +337,7 @@ MODULE_DEVICE_TABLE(of, of_mtk_pmic_keys_match_tbl);
 static int mtk_pmic_keys_probe(struct platform_device *pdev)
 {
 	int error, index = 0;
+	bool wakeup = false;
 	unsigned int keycount;
 	struct mt6397_chip *pmic_chip = dev_get_drvdata(pdev->dev.parent);
 	struct device_node *node = pdev->dev.of_node, *child;
@@ -400,8 +407,10 @@ static int mtk_pmic_keys_probe(struct platform_device *pdev)
 			return error;
 		}
 
-		if (of_property_read_bool(child, "wakeup-source"))
+		if (of_property_read_bool(child, "wakeup-source")) {
 			keys->keys[index].wakeup = true;
+			wakeup = true;
+		}
 
 		error = mtk_pmic_key_setup(keys, &keys->keys[index]);
 		if (error) {
@@ -411,6 +420,8 @@ static int mtk_pmic_keys_probe(struct platform_device *pdev)
 
 		index++;
 	}
+
+	device_init_wakeup(&pdev->dev, wakeup);
 
 	error = input_register_device(input_dev);
 	if (error) {

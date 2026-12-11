@@ -45,8 +45,6 @@
 #define MT6370_OTG_OC_MASK		GENMASK(2, 0)
 
 #define MT6370_MIVR_IBUS_TH_100_mA	100000
-#define MT6370_ADC_CHAN_IBUS		5
-#define MT6370_ADC_CHAN_MAX		9
 
 enum mt6370_chg_reg_field {
 	/* MT6370_REG_CHG_CTRL2 */
@@ -87,7 +85,7 @@ enum mt6370_irq {
 
 struct mt6370_priv {
 	struct device *dev;
-	struct iio_channel *iio_adcs;
+	struct iio_channel *ibus_adc;
 	struct mutex attach_lock;
 	struct power_supply *psy;
 	struct regmap *regmap;
@@ -342,15 +340,11 @@ static int mt6370_chg_toggle_cfo(struct mt6370_priv *priv)
 	return ret;
 }
 
-static int mt6370_chg_read_adc_chan(struct mt6370_priv *priv, unsigned int chan,
-				    int *val)
+static int mt6370_chg_read_ibus(struct mt6370_priv *priv, int *val)
 {
 	int ret;
 
-	if (chan >= MT6370_ADC_CHAN_MAX)
-		return -EINVAL;
-
-	ret = iio_read_channel_processed(&priv->iio_adcs[chan], val);
+	ret = iio_read_channel_processed(priv->ibus_adc, val);
 	if (ret)
 		dev_err(priv->dev, "Failed to read ADC\n");
 
@@ -373,7 +367,7 @@ static void mt6370_chg_mivr_dwork_func(struct work_struct *work)
 	if (!mivr_stat)
 		goto mivr_handler_out;
 
-	ret = mt6370_chg_read_adc_chan(priv, MT6370_ADC_CHAN_IBUS, &ibus);
+	ret = mt6370_chg_read_ibus(priv, &ibus);
 	if (ret) {
 		dev_err(priv->dev, "Failed to get ibus\n");
 		goto mivr_handler_out;
@@ -889,10 +883,10 @@ static int mt6370_chg_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, priv);
 
-	priv->iio_adcs = devm_iio_channel_get_all(priv->dev);
-	if (IS_ERR(priv->iio_adcs))
-		return dev_err_probe(dev, PTR_ERR(priv->iio_adcs),
-				     "Failed to get iio adc\n");
+	priv->ibus_adc = devm_iio_channel_get(dev, "ibus");
+	if (IS_ERR(priv->ibus_adc))
+		return dev_err_probe(dev, PTR_ERR(priv->ibus_adc),
+				     "Failed to get IBUS ADC channel\n");
 
 	ret = mt6370_chg_init_otg_regulator(priv);
 	if (ret)

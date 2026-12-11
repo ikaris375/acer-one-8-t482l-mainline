@@ -7,6 +7,7 @@
 #include <linux/irq.h>
 #include <linux/irqchip.h>
 #include <linux/irqdomain.h>
+#include <linux/printk.h>
 #include <linux/of.h>
 #include <linux/of_irq.h>
 #include <linux/of_address.h>
@@ -57,6 +58,15 @@ static int mtk_sysirq_set_type(struct irq_data *data, unsigned int type)
 	return ret;
 }
 
+static int mtk_sysirq_set_wake(struct irq_data *data, unsigned int on)
+{
+	int ret = irq_chip_set_wake_parent(data, on);
+
+	pr_info("MT_SYSIRQ: hwirq=%lu wake=%u parent_irq=%d ret=%d\n",
+		data->hwirq, on, data->parent_data->irq, ret);
+	return ret;
+}
+
 static struct irq_chip mtk_sysirq_chip = {
 	.name			= "MT_SYSIRQ",
 	.irq_mask		= irq_chip_mask_parent,
@@ -65,7 +75,7 @@ static struct irq_chip mtk_sysirq_chip = {
 	.irq_set_type		= mtk_sysirq_set_type,
 	.irq_retrigger		= irq_chip_retrigger_hierarchy,
 	.irq_set_affinity	= irq_chip_set_affinity_parent,
-	.flags			= IRQCHIP_SKIP_SET_WAKE,
+	.irq_set_wake		= mtk_sysirq_set_wake,
 };
 
 static int mtk_sysirq_domain_translate(struct irq_domain *d,

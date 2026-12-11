@@ -32,6 +32,7 @@
             interrupts = <68>, <48>, <6>;
             interrupt-names = "uvp_d_evt", "attach_i", "mivr";
             io-channels = <&mt6370_adc MT6370_CHAN_IBUS>;
+            io-channel-names = "ibus";
 
             status = "disabled";
 
