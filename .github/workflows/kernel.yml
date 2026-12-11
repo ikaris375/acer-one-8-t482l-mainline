@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
 
       - name: Install build dependencies
         run: |
@@ -42,15 +44,47 @@ jobs:
       - name: Publish GitHub Release for this commit
         env:
           GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
-          tag="kernel-${GITHUB_SHA}"
+          short_sha="${GITHUB_SHA::12}"
+          tag="kernel-${short_sha}"
+          subject="$(git log -1 --format=%s "$GITHUB_SHA")"
+          body="$(git log -1 --format=%b "$GITHUB_SHA")"
+          boot_sha="$(cat out/release/boot.img.sha256)"
+
+          {
+            echo "## ${subject}"
+            if [ -n "$body" ]; then
+              echo ""
+              echo "$body"
+            fi
+            echo ""
+            echo "### Commit & Push Details"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              echo "- **Commits in push:**"
+              git log --format='  - `%h` %s' "${BEFORE_SHA}..${GITHUB_SHA}"
+            fi
+            echo ""
+            echo "### Changed Files"
+            git diff-tree --no-commit-id --name-status -r "$GITHUB_SHA" | sed 's/^/- /'
+            echo ""
+            echo "### Boot Image Checksum"
+            echo "\`\`\`"
+            echo "${boot_sha}"
+            echo "\`\`\`"
+          } > /tmp/release-notes.md
+
           if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" \
+              --title "Acer T482L Linux 6.5 (${short_sha}): ${subject}" \
+              --notes-file /tmp/release-notes.md
             gh release upload "$tag" out/release/boot.img out/release/boot.img.sha256 --clobber
           else
             gh release create "$tag" \
               out/release/boot.img \
               out/release/boot.img.sha256 \
               --target "$GITHUB_SHA" \
-              --title "Acer T482L Linux 6.5 ${GITHUB_SHA::12}" \
-              --notes "Automated boot image built from commit ${GITHUB_SHA}. This release contains the Android boot image and SHA-256 checksum."
+              --title "Acer T482L Linux 6.5 (${short_sha}): ${subject}" \
+              --notes-file /tmp/release-notes.md
           fi
