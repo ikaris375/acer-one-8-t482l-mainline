@@ -34,6 +34,22 @@
 			reg = <0 0x5fc00000 0 0x3000>;
 			no-map;
 		};
+
+		consys_reserved: consys-reserve-memory {
+			compatible = "mediatek,consys-reserve-memory";
+			no-map;
+			size = <0 0x400000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0x40000000 0 0x80000000>;
+		};
+
+		wifi_reserved: wifi-reserve-memory {
+			compatible = "mediatek,wifi-reserve-memory";
+			no-map;
+			size = <0 0x300000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0x40000000 0 0x80000000>;
+		};
 	};
 
 	/delete-node/ memory@40000000;
@@ -59,6 +75,49 @@
 			power-domains = <&spm MT6765_POWER_DOMAIN_MFG_CORE0>;
 			memory-region = <&gpu_fw_reserved>;
 			status = "okay";
+		};
+
+		btif: btif@1100c000 {
+			compatible = "mediatek,btif";
+			reg = <0 0x1100c000 0 0x1000>,
+			      <0 0x11000880 0 0x80>,
+			      <0 0x11000900 0 0x80>;
+			interrupts = <GIC_SPI 56 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 76 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 77 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg CLK_IFR_BTIF>,
+				 <&infracfg CLK_IFR_AP_DMA>;
+			clock-names = "btifc", "apdmac";
+		};
+
+		consys: consys@18002000 {
+			compatible = "mediatek,mt6761-consys";
+			#address-cells = <2>;
+			#size-cells = <2>;
+			reg = <0 0x18002000 0 0x1000>,
+			      <0 0x10007000 0 0x0100>,
+			      <0 0x10001000 0 0x1000>,
+			      <0 0x10006000 0 0x1000>,
+			      <0 0x18007000 0 0x1000>,
+			      <0 0x180b1000 0 0x1000>,
+			      <0 0x180a3000 0 0x1000>,
+			      <0 0x180a5000 0 0x800>,
+			      <0 0x180c1000 0 0x1000>,
+			      <0 0x18004000 0 0x1000>;
+			interrupts = <GIC_SPI 211 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 213 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 214 IRQ_TYPE_EDGE_RISING>;
+			power-domains = <&spm MT6765_POWER_DOMAIN_CONN>;
+			vcn18-supply = <&mt6357_vcn18_reg>;
+			vcn28-supply = <&mt6357_vcn28_reg>;
+			vcn33_bt-supply = <&mt6357_vcn33_bt_reg>;
+			vcn33_wifi-supply = <&mt6357_vcn33_wifi_reg>;
+		};
+
+		wifi@18000000 {
+			compatible = "mediatek,wifi";
+			reg = <0 0x18000000 0 0x100000>;
+			interrupts = <GIC_SPI 212 IRQ_TYPE_LEVEL_LOW>;
 		};
 	};
 

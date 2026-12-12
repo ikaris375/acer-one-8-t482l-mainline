@@ -36,6 +36,7 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6765[] = {
 		.pwr_sta2nd_offs = 0x184,
 		.sram_pdn_bits = 0,
 		.sram_pdn_ack_bits = 0,
+		.caps = MTK_SCPD_NO_POWER_OFF,
 		.bp_infracfg = {
 			BUS_PROT_WR(MT6765_TOP_AXI_PROT_EN_CONN, MT8183_TOP_AXI_PROT_EN_SET,
 				    MT8183_TOP_AXI_PROT_EN_CLR, MT8183_TOP_AXI_PROT_EN_STA1),
@@ -205,7 +206,7 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6761[] = {
 		.pwr_sta2nd_offs = 0x184,
 		.sram_pdn_bits = 0,
 		.sram_pdn_ack_bits = 0,
-		.caps = MTK_SCPD_KEEP_DEFAULT_OFF,
+		.caps = MTK_SCPD_KEEP_DEFAULT_OFF | MTK_SCPD_NO_POWER_OFF,
 		.bp_infracfg = {
 			BUS_PROT_WR_IGN(MT6765_TOP_AXI_PROT_EN_CONN, MT8183_TOP_AXI_PROT_EN_SET,
 					MT8183_TOP_AXI_PROT_EN_CLR, MT8183_TOP_AXI_PROT_EN_STA1),
