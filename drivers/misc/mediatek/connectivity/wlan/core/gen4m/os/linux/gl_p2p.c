@@ -1322,7 +1322,7 @@ u_int8_t glRegisterP2P(struct GLUE_INFO *prGlueInfo, const char *prDevName,
 
 		DBGLOG(INIT, INFO, "Set p2p role[%d] mac to " MACSTR "\n",
 				i, MAC2STR(rMacAddr));
-		kalMemCopy(prP2pDev->dev_addr, rMacAddr, ETH_ALEN);
+		eth_hw_addr_set(prP2pDev, rMacAddr);
 		kalMemCopy(prP2pDev->perm_addr, prP2pDev->dev_addr, ETH_ALEN);
 
 		if (glSetupP2P(prGlueInfo, prP2pWdev, prP2pDev, i, fgIsApMode)
@@ -2182,7 +2182,7 @@ int p2pSetMACAddress(IN struct net_device *prDev, void *addr)
 	sa = (struct sockaddr *)addr;
 
 	COPY_MAC_ADDR(prBssInfo->aucOwnMacAddr, sa->sa_data);
-	COPY_MAC_ADDR(prDev->dev_addr, sa->sa_data);
+	eth_hw_addr_set(prDev, (const u8 *)sa->sa_data);
 	COPY_MAC_ADDR(prAdapter->rWifiVar.aucInterfaceAddress[ucRoleIdx],
 			sa->sa_data);
 

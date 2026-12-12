@@ -672,8 +672,7 @@ void kalUpdateMACAddress(IN struct GLUE_INFO *prGlueInfo,
 
 	if (UNEQUAL_MAC_ADDR(prGlueInfo->prDevHandler->dev_addr,
 			     pucMacAddr))
-		memcpy(prGlueInfo->prDevHandler->dev_addr, pucMacAddr,
-		       PARAM_MAC_ADDR_LEN);
+		eth_hw_addr_set(prGlueInfo->prDevHandler, pucMacAddr);
 }
 
 #if CFG_TCP_IP_CHKSUM_OFFLOAD
@@ -7786,6 +7785,8 @@ int kalExternalAuthRequest(IN struct ADAPTER *prAdapter,
 	struct BSS_DESC *prBssDesc = NULL;
 	struct net_device *ndev = NULL;
 
+	memset(&params, 0, sizeof(params));
+
 	prAisFsmInfo = aisGetAisFsmInfo(prAdapter, uBssIndex);
 	if (!prAisFsmInfo) {
 		DBGLOG(SAA, WARN,
@@ -7805,7 +7806,7 @@ int kalExternalAuthRequest(IN struct ADAPTER *prAdapter,
 	COPY_MAC_ADDR(params.bssid, prBssDesc->aucBSSID);
 	COPY_SSID(params.ssid.ssid, params.ssid.ssid_len,
 		  prBssDesc->aucSSID, prBssDesc->ucSSIDLen);
-	params.key_mgmt_suite = RSN_CIPHER_SUITE_SAE;
+	params.key_mgmt_suite = WLAN_AKM_SUITE_SAE;
 	DBGLOG(AIS, INFO, "[WPA3] "MACSTR" %s %d %d %02x-%02x-%02x-%02x",
 	       params.bssid, params.ssid.ssid,
 	       params.ssid.ssid_len, params.action,
