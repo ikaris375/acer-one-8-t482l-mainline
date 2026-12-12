@@ -66,9 +66,6 @@ jobs:
               git log --format='  - `%h` %s' "${BEFORE_SHA}..${GITHUB_SHA}"
             fi
             echo ""
-            echo "### Changed Files"
-            git diff-tree --no-commit-id --name-status -r "$GITHUB_SHA" | sed 's/^/- /'
-            echo ""
             echo "### Boot Image Checksum"
             echo "\`\`\`"
             echo "${boot_sha}"
