@@ -178,6 +178,13 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
 		return -1;
 	}
 
+	if (!wmt_consys_ic_ops)
+		wmt_consys_ic_ops = mtk_wcn_get_consys_ic_ops();
+	if (!wmt_consys_ic_ops) {
+		WMT_PLAT_PR_ERR("wmt_consys_ic_ops is NULL\n");
+		return -ENODEV;
+	}
+
 	if (wmt_consys_ic_ops->consys_ic_need_store_pdev) {
 		if (wmt_consys_ic_ops->consys_ic_need_store_pdev() == MTK_WCN_BOOL_TRUE) {
 			if (wmt_consys_ic_ops->consys_ic_store_pdev)
@@ -270,6 +277,13 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
 
 static INT32 mtk_wmt_remove(struct platform_device *pdev)
 {
+	if (!wmt_consys_ic_ops)
+		wmt_consys_ic_ops = mtk_wcn_get_consys_ic_ops();
+	if (!wmt_consys_ic_ops) {
+		WMT_PLAT_PR_ERR("wmt_consys_ic_ops is NULL\n");
+		return -ENODEV;
+	}
+
 	if (wmt_consys_ic_ops->consys_ic_need_store_pdev) {
 		if (wmt_consys_ic_ops->consys_ic_need_store_pdev() == MTK_WCN_BOOL_TRUE)
 			pm_runtime_disable(&pdev->dev);

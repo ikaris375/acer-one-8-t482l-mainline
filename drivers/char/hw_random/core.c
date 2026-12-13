@@ -222,8 +222,18 @@ static ssize_t rng_dev_read(struct file *filp, char __user *buf,
 			goto out;
 		}
 		if (!rng) {
-			err = -ENODEV;
-			goto out;
+			u8 kbuf[64];
+			size_t chunk = min_t(size_t, size, sizeof(kbuf));
+
+			/* Fall back to kernel CSPRNG when no HW RNG is registered */
+			get_random_bytes(kbuf, chunk);
+			if (copy_to_user(buf + ret, kbuf, chunk)) {
+				err = -EFAULT;
+				goto out;
+			}
+			size -= chunk;
+			ret += chunk;
+			continue;
 		}
 
 		if (mutex_lock_interruptible(&reading_mutex)) {

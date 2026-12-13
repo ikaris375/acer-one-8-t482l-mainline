@@ -548,13 +548,10 @@ int cfg80211_mlme_register_mgmt(struct wireless_dev *wdev, u32 snd_portid,
 	}
 
 	/*
-	 * To support Pre Association Security Negotiation (PASN), registration
-	 * for authentication frames should be supported. However, as some
-	 * versions of the user space daemons wrongly register to all types of
-	 * authentication frames (which might result in unexpected behavior)
-	 * allow such registration if the request is for a specific
-	 * authentication algorithm number.
+	 * Legacy userspace (e.g., Android 10 wpa_supplicant v2.8) registers
+	 * for all STA authentication frames with match_len == 0 for WPA3-SAE.
 	 */
+#if 0
 	if (wdev->iftype == NL80211_IFTYPE_STATION &&
 	    (frame_type & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_AUTH &&
 	    !(match_data && match_len >= 2)) {
@@ -562,6 +559,7 @@ int cfg80211_mlme_register_mgmt(struct wireless_dev *wdev, u32 snd_portid,
 			       "Authentication algorithm number required");
 		return -EINVAL;
 	}
+#endif
 
 	nreg = kzalloc(sizeof(*reg) + match_len, GFP_KERNEL);
 	if (!nreg)
