@@ -38,12 +38,9 @@
 
 ## Build Verification
 
-- Verified compilation on `gki_defconfig` + `t482l_618.config` (`ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-`):
-  - `arch/arm64/boot/dts/mediatek/mt6761-acer-t482l.dtb`
-  - `drivers/clk/mediatek/clk-mt6765.o`
-  - `drivers/pmdomain/mediatek/mtk-pm-domains.o`
-  - `drivers/gpu/drm/panel/panel-ilitek-ili9881c.o`
-  - `drivers/mfd/mt6358-irq.o`
+- Verified full kernel + DTB build on `gki_defconfig` + `t482l_618.config` (`ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-`, exit 0):
+  - `arch/arm64/boot/Image.gz` (`17M`)
+  - `arch/arm64/boot/dts/mediatek/mt6761-acer-t482l.dtb` (`30K`)
 
 ## Remaining (Post-Bringup / Hardware Stages)
 
