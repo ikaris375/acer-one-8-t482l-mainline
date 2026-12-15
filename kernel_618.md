@@ -1,7 +1,7 @@
 # Acer One 8 T4-82L (`acer,t482l`) — ACK `android17-6.18-lts` Kernel Port
 
 - **Base:** Google ACK `android17-6.18-lts` (`6.18.68`, commit `32ad3c73f569`)
-- **Repository:** `https://github.com/ikaris375/acer-one-8-t482l-mainline` (branch `6.18`)
+- **Repository:** `https://github.com/ikaris375/acer-one-8-t482l-mainline-kernel` (branch `6.18`)
 - **Source Reference:** `acer-kernel-mainline` (`6.5.0-rc3`)
 - **Defconfig / Fragment:** `gki_defconfig` + `device/acer/t482l_mainline/configs/kconfigs/t482l_618.config`
 
